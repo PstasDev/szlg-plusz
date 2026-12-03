@@ -49,6 +49,12 @@ class ProfilePictureForm(forms.Form):
         return url
 
 
+class UserPreferencesForm(forms.ModelForm):
+    class Meta:
+        model = CustomUser
+        fields = ("grant_interaction_default",)
+
+
 class RegistrationForm(forms.Form):
     email = forms.EmailField(
         label="E-mail-cím",

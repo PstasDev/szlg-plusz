@@ -293,7 +293,10 @@ a:hover { text-decoration: underline; }
   display: flex; align-items: center; gap: .8rem;
   padding: .8rem; border: 1px solid var(--border); border-radius: .75rem;
   color: var(--text); text-decoration: none;
+  width: 100%; background: transparent; font: inherit; text-align: left; cursor: pointer;
 }
+.account-choice-form { flex: 1; min-width: 0; margin: 0; }
+.account-choice-row { display: flex; align-items: stretch; gap: .25rem; min-width: 0; }
 .account-choice:hover { border-color: var(--primary); background: var(--tint); }
 .account-choice .avatar {
   width: 2.4rem; height: 2.4rem; border-radius: 50%;
@@ -302,6 +305,34 @@ a:hover { text-decoration: underline; }
 }
 .account-choice strong, .account-choice small { display: block; }
 .account-choice small { color: var(--muted); }
+.account-choice .account-status { margin-top: .15rem; font-size: .78rem; }
+.account-choice .account-status-logged-out { font-style: italic; }
+.account-management { position: relative; display: flex; align-items: center; flex: none; }
+.account-management-trigger {
+  display: grid; place-items: center;
+  width: 2.5rem; height: 2.5rem;
+  border: 1px solid transparent; border-radius: 50%;
+  color: var(--muted); font-size: 1.35rem; line-height: 1;
+  cursor: pointer; list-style: none;
+}
+.account-management-trigger::-webkit-details-marker { display: none; }
+.account-management-trigger:hover,
+.account-management[open] .account-management-trigger {
+  border-color: var(--border); background: var(--tint); color: var(--text);
+}
+.account-management-panel {
+  position: absolute; top: calc(100% + .2rem); right: 0; z-index: 20;
+  width: max-content; min-width: 13rem; max-width: calc(100vw - 2rem);
+  padding: .35rem; border: 1px solid var(--border); border-radius: .75rem;
+  background: var(--surface); box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .25);
+}
+.account-management-panel form { margin: 0; }
+.account-management-action {
+  display: block; width: 100%; padding: .6rem .7rem;
+  border: 0; border-radius: .45rem; color: var(--text);
+  background: transparent; font: inherit; text-align: left; cursor: pointer;
+}
+.account-management-action:hover { background: var(--tint); }
 
 .scopes { list-style: none; margin: .25rem 0 0; padding: 0; }
 .scopes li {
@@ -460,6 +491,11 @@ body.auth-page {
 .auth-content .account-choice:last-child { border-bottom: 1px solid var(--divider); }
 .auth-content .account-choice:hover { border-color: var(--divider); }
 .auth-content .account-choice .avatar { width: 2.5rem; height: 2.5rem; }
+.auth-content .account-choice-row { border-top: 1px solid var(--divider); }
+.auth-content .account-choice-row .account-choice { border-bottom: 0; }
+.auth-content .account-choice-row .account-management-trigger { width: 2.25rem; height: 2.25rem; }
+.auth-content .account-choice-add-form { border-top: 1px solid var(--divider); }
+.auth-content .account-choice-add-form .account-choice { border-bottom: 1px solid var(--divider); }
 .account-chevron { margin-left: auto; color: var(--muted); font-size: 1.5rem; line-height: 1; }
 .account-add .icon { margin: 0 .65rem 0 .55rem; color: var(--muted); }
 .auth-content .account-add strong { font-weight: 500; }

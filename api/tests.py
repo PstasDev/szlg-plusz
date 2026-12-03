@@ -10,11 +10,12 @@ from html.parser import HTMLParser
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from django.conf import settings
 from django.contrib.auth.models import Group
 from django.core import mail
+from django.core.exceptions import ValidationError
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
@@ -27,6 +28,7 @@ from PIL import Image
 from .auth_challenges import consume_challenge
 from .models import (
     ApplicationProfile,
+    BrowserAccountToken,
     CustomUser,
     GlobalConfig,
     ManualGroup,
@@ -419,6 +421,16 @@ class LoginAndOIDCTests(TestCase):
         self.assertEqual(approval.status_code, 302)
         authorization_code = parse_qs(urlparse(approval["Location"]).query)["code"][0]
 
+        config = GlobalConfig.get_solo()
+        config.oidc_access_token_lifetime_seconds = 600
+        config.oidc_id_token_lifetime_seconds = 900
+        config.save(
+            update_fields=[
+                "oidc_access_token_lifetime_seconds",
+                "oidc_id_token_lifetime_seconds",
+            ]
+        )
+        token_request_started = timezone.now()
         token_response = self.client.post(
             "/o/token/",
             {
@@ -433,9 +445,20 @@ class LoginAndOIDCTests(TestCase):
         body = token_response.json()
         self.assertIn("access_token", body)
         self.assertIn("id_token", body)
+        self.assertEqual(body["expires_in"], 600)
+        access_token = AccessToken.objects.filter(
+            user=self.user,
+            application=application,
+        ).latest("created")
+        self.assertAlmostEqual(
+            (access_token.expires - token_request_started).total_seconds(),
+            600,
+            delta=2,
+        )
 
         signed_id_token = JWT(key=application.jwk_key, jwt=body["id_token"])
         claims = json.loads(signed_id_token.claims)
+        self.assertAlmostEqual(claims["exp"] - claims["iat"], 900, delta=1)
         self.assertEqual(claims["aud"], application.client_id)
         self.assertEqual(claims["nonce"], "test-nonce")
         self.assertIn("api.dicebear.com/10.x/shadows/svg", claims["picture"])
@@ -456,7 +479,7 @@ class RegistrationTests(TestCase):
         cache.clear()
         config = GlobalConfig.get_solo()
         config.school_domain = "@szlgbp.hu"
-        config.promote_passkey = False
+        config.passkey_prompt_frequency = GlobalConfig.LoginPromptFrequency.NEVER
         config.save()
 
     def _registration_data(self, **overrides):
@@ -519,6 +542,48 @@ class RegistrationTests(TestCase):
         ):
             with self.subTest(section=section):
                 self.assertContains(response, section)
+
+    def test_dpia_is_public_and_lists_apps_covered_by_szlg_terms(self):
+        owner = CustomUser.objects.create_user(
+            email="dpia-owner@example.org", password="Dpia-Test-Password-123!"
+        )
+        covered_application = Application.objects.create(
+            name="DPIA hatályú app",
+            user=owner,
+            client_type=Application.CLIENT_CONFIDENTIAL,
+            authorization_grant_type=Application.GRANT_AUTHORIZATION_CODE,
+            redirect_uris="https://dpia.example.org/callback/",
+            algorithm=Application.RS256_ALGORITHM,
+        )
+        ApplicationProfile.objects.create(
+            application=covered_application,
+            developer="SZLG",
+            short_description="DPIA tesztalkalmazás",
+            uses_szlg_terms_of_service=True,
+        )
+        other_application = Application.objects.create(
+            name="Saját ÁSZF-es app",
+            user=owner,
+            client_type=Application.CLIENT_CONFIDENTIAL,
+            authorization_grant_type=Application.GRANT_AUTHORIZATION_CODE,
+            redirect_uris="https://other.example.org/callback/",
+            algorithm=Application.RS256_ALGORITHM,
+        )
+        ApplicationProfile.objects.create(
+            application=other_application,
+            developer="SZLG",
+            short_description="Nem része a központi ÁSZF hatályának",
+            uses_szlg_terms_of_service=False,
+        )
+
+        response = self.client.get("/dpia/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="/dpia/"')
+        self.assertContains(response, "DPIA hatályú app")
+        self.assertNotContains(response, "Saját ÁSZF-es app")
+        self.assertContains(self.client.get("/"), 'href="/dpia/"')
+        self.assertNotContains(self.client.get("/login/"), 'href="/dpia/"')
 
     def test_registration_requires_policy_consent(self):
         response = self.client.post(
@@ -1340,7 +1405,23 @@ class GlobalConfigTests(TestCase):
     def test_migration_creates_the_single_record(self):
         self.assertEqual(GlobalConfig.objects.count(), 1)
         self.assertEqual(GlobalConfig.get_solo().pk, 1)
-        self.assertTrue(GlobalConfig.get_solo().promote_passkey)
+        self.assertEqual(
+            GlobalConfig.get_solo().passkey_prompt_frequency,
+            GlobalConfig.LoginPromptFrequency.RECOMMENDED,
+        )
+        self.assertEqual(
+            GlobalConfig.get_solo().student_profile_prompt_frequency,
+            GlobalConfig.LoginPromptFrequency.RECOMMENDED,
+        )
+        self.assertEqual(
+            GlobalConfig.get_solo().grant_preference_prompt_frequency,
+            GlobalConfig.GrantPreferenceFrequency.NEVER,
+        )
+        self.assertEqual(GlobalConfig.get_solo().browser_account_token_lifetime_days, 7)
+        self.assertEqual(GlobalConfig.get_solo().account_chooser_lifetime_days, 90)
+        self.assertEqual(GlobalConfig.get_solo().max_remembered_accounts, 5)
+        self.assertEqual(GlobalConfig.get_solo().oidc_access_token_lifetime_seconds, 3600)
+        self.assertEqual(GlobalConfig.get_solo().oidc_id_token_lifetime_seconds, 3600)
 
     def test_email_classification_uses_configured_school_domain(self):
         config = GlobalConfig.get_solo()
@@ -1350,15 +1431,38 @@ class GlobalConfigTests(TestCase):
         self.assertTrue(email_info("student@example.org").is_in_school_domain)
         self.assertFalse(email_info("student@szlgbp.hu").is_in_school_domain)
 
+    def test_authentication_token_lifetimes_are_bounded(self):
+        config = GlobalConfig.get_solo()
+        for field, invalid_value in (
+            ("browser_account_token_lifetime_days", 31),
+            ("account_chooser_lifetime_days", 366),
+            ("max_remembered_accounts", 11),
+            ("oidc_access_token_lifetime_seconds", 59),
+            ("oidc_id_token_lifetime_seconds", 86401),
+        ):
+            with self.subTest(field=field):
+                original = getattr(config, field)
+                setattr(config, field, invalid_value)
+                with self.assertRaises(ValidationError):
+                    config.full_clean()
+                setattr(config, field, original)
+
     def test_only_one_record_can_exist_and_it_cannot_be_deleted(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
-            GlobalConfig.objects.create(promote_passkey=False)
+            GlobalConfig.objects.create(
+                passkey_prompt_frequency=GlobalConfig.LoginPromptFrequency.NEVER
+            )
 
         # Saving a new instance updates the single row instead of adding another.
-        GlobalConfig(promote_passkey=False).save()
+        GlobalConfig(
+            passkey_prompt_frequency=GlobalConfig.LoginPromptFrequency.NEVER
+        ).save()
 
         self.assertEqual(GlobalConfig.objects.count(), 1)
-        self.assertFalse(GlobalConfig.get_solo().promote_passkey)
+        self.assertEqual(
+            GlobalConfig.get_solo().passkey_prompt_frequency,
+            GlobalConfig.LoginPromptFrequency.NEVER,
+        )
 
         GlobalConfig.get_solo().delete()
         self.assertEqual(GlobalConfig.objects.count(), 1)
@@ -1366,13 +1470,47 @@ class GlobalConfigTests(TestCase):
     def test_admin_edits_the_record_but_cannot_add_or_delete(self):
         form = self.client.get("/admin/api/globalconfig/", follow=True)
         self.assertEqual(form.status_code, 200)
-        self.assertContains(form, "promote_passkey")
+        self.assertContains(form, "passkey_prompt_frequency")
+        self.assertContains(form, "student_profile_prompt_frequency")
+        self.assertContains(form, "grant_preference_prompt_frequency")
+        self.assertContains(form, "browser_account_token_lifetime_days")
+        self.assertContains(form, "oidc_access_token_lifetime_seconds")
+        self.assertContains(form, "oidc_id_token_lifetime_seconds")
 
         self.assertEqual(self.client.get("/admin/api/globalconfig/add/").status_code, 403)
         self.assertEqual(self.client.post("/admin/api/globalconfig/1/delete/").status_code, 403)
 
-        self.client.post("/admin/api/globalconfig/1/change/", {"_save": "Mentés"})
-        self.assertFalse(GlobalConfig.get_solo().promote_passkey)
+        self.client.post(
+            "/admin/api/globalconfig/1/change/",
+            {
+                "_save": "Mentés",
+                "student_profile_prompt_frequency": "recommended",
+                "student_profile_prompt_every_n_logins": "10",
+                "student_profile_prompt_interval_days": "30",
+                "passkey_prompt_frequency": "never",
+                "passkey_prompt_every_n_logins": "10",
+                "passkey_prompt_interval_days": "30",
+                "grant_preference_prompt_frequency": "never",
+                "grant_preference_prompt_every_n_grants": "5",
+                "grant_preference_prompt_interval_days": "180",
+                "browser_account_token_lifetime_days": "3",
+                "account_chooser_lifetime_days": "120",
+                "max_remembered_accounts": "7",
+                "oidc_access_token_lifetime_seconds": "7200",
+                "oidc_id_token_lifetime_seconds": "1800",
+                "school_domain": "@szlgbp.hu",
+                "terms_of_service_url": "",
+            },
+        )
+        self.assertEqual(
+            GlobalConfig.get_solo().passkey_prompt_frequency,
+            GlobalConfig.LoginPromptFrequency.NEVER,
+        )
+        self.assertEqual(GlobalConfig.get_solo().browser_account_token_lifetime_days, 3)
+        self.assertEqual(GlobalConfig.get_solo().account_chooser_lifetime_days, 120)
+        self.assertEqual(GlobalConfig.get_solo().max_remembered_accounts, 7)
+        self.assertEqual(GlobalConfig.get_solo().oidc_access_token_lifetime_seconds, 7200)
+        self.assertEqual(GlobalConfig.get_solo().oidc_id_token_lifetime_seconds, 1800)
         self.assertEqual(GlobalConfig.objects.count(), 1)
 
     def test_admin_can_select_public_szlg_contacts(self):
@@ -1384,8 +1522,22 @@ class GlobalConfigTests(TestCase):
             "/admin/api/globalconfig/1/change/",
             {
                 "_save": "Mentés",
-                "promote_passkey": "on",
+                "student_profile_prompt_frequency": "recommended",
+                "student_profile_prompt_every_n_logins": "10",
+                "student_profile_prompt_interval_days": "30",
+                "passkey_prompt_frequency": "recommended",
+                "passkey_prompt_every_n_logins": "10",
+                "passkey_prompt_interval_days": "30",
+                "grant_preference_prompt_frequency": "never",
+                "grant_preference_prompt_every_n_grants": "5",
+                "grant_preference_prompt_interval_days": "180",
+                "browser_account_token_lifetime_days": "7",
+                "account_chooser_lifetime_days": "90",
+                "max_remembered_accounts": "5",
+                "oidc_access_token_lifetime_seconds": "3600",
+                "oidc_id_token_lifetime_seconds": "3600",
                 "school_domain": "@szlgbp.hu",
+                "terms_of_service_url": "",
                 "administrator_contacts": [str(contact.pk)],
             },
         )
@@ -1431,12 +1583,27 @@ class PasskeyPromoTests(TestCase):
             self.client.get("/login/passkey/offer/"), "/dashboard/", fetch_redirect_response=False
         )
 
-    def test_offer_is_shown_again_at_the_next_password_login(self):
+    def test_recommended_offer_waits_before_showing_again(self):
         self._password_login()
         self.client.post("/login/passkey/offer/")
         self.client.post("/logout/")
 
-        self.assertRedirects(self._password_login(), "/login/passkey/offer/", fetch_redirect_response=False)
+        self.assertRedirects(self._password_login(), "/dashboard/", fetch_redirect_response=False)
+
+    def test_admin_can_configure_offer_on_every_eligible_login(self):
+        config = GlobalConfig.get_solo()
+        config.passkey_prompt_frequency = GlobalConfig.LoginPromptFrequency.EVERY_LOGIN
+        config.save()
+
+        self._password_login()
+        self.client.post("/login/passkey/offer/")
+        self.client.post("/logout/")
+
+        self.assertRedirects(
+            self._password_login(),
+            "/login/passkey/offer/",
+            fetch_redirect_response=False,
+        )
 
     def test_external_destination_is_never_followed(self):
         self._password_login("https://attacker.invalid/")
@@ -1447,7 +1614,7 @@ class PasskeyPromoTests(TestCase):
 
     def test_no_offer_when_disabled_in_the_global_config(self):
         config = GlobalConfig.get_solo()
-        config.promote_passkey = False
+        config.passkey_prompt_frequency = GlobalConfig.LoginPromptFrequency.NEVER
         config.save()
 
         self.assertRedirects(self._password_login(), "/dashboard/", fetch_redirect_response=False)
@@ -1504,6 +1671,26 @@ class PasskeyPromoTests(TestCase):
         )
 
         self.assertRedirects(response, "/login/passkey/offer/", fetch_redirect_response=False)
+
+    def test_passkey_prompt_frequency_is_per_browser(self):
+        self._add_passkey(self.user)
+        self.client.cookies["szlg_cookie_consent"] = quote(
+            json.dumps(
+                {"revision": 2, "categories": ["necessary", "convenience"]}
+            )
+        )
+        self._password_login()
+        self.client.post("/login/passkey/offer/")
+        self.client.post("/logout/")
+
+        self.client.cookies.pop("szlg_jelkulcs", None)
+        self.client.cookies.pop("szlg_prompt_device", None)
+
+        self.assertRedirects(
+            self._password_login(),
+            "/login/passkey/offer/",
+            fetch_redirect_response=False,
+        )
 
     def test_tampered_device_cookie_is_ignored(self):
         self._add_passkey(self.user)
@@ -1644,6 +1831,25 @@ class ConsentRerenderTests(TestCase):
     CSRF_COOKIE_SECURE=False,
 )
 class CsrfFailurePageTests(TestCase):
+    def test_initial_login_page_issues_csrf_cookie_for_passkey_login(self):
+        cache.clear()
+        client = Client(enforce_csrf_checks=True)
+
+        login_page = client.get("/login/")
+        self.assertEqual(login_page.status_code, 200)
+        csrf_cookie = client.cookies.get(settings.CSRF_COOKIE_NAME)
+        self.assertIsNotNone(csrf_cookie)
+
+        response = client.post(
+            "/login/passkey/options/",
+            data=json.dumps({"email": ""}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf_cookie.value,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("challenge_id", response.json())
+
     def test_failed_csrf_check_shows_a_readable_page_with_the_reason(self):
         client = Client(enforce_csrf_checks=True)
 
@@ -1753,7 +1959,7 @@ class AccountChooserTests(TestCase):
     def setUp(self):
         cache.clear()
         config = GlobalConfig.get_solo()
-        config.promote_passkey = False
+        config.passkey_prompt_frequency = GlobalConfig.LoginPromptFrequency.NEVER
         config.save()
         self.first = CustomUser.objects.create_user(
             email="first@example.org",
@@ -1864,6 +2070,319 @@ class AccountChooserTests(TestCase):
         self.assertNotContains(tampered, "Fiókválasztó")
         self.assertContains(tampered, 'id="email"')
 
+    def test_accounts_keep_independent_tokens_and_switch_without_a_password(self):
+        self._password_login(self.first.email)
+        self.first.refresh_from_db()
+        first_authenticated_at = self.first.last_login
+        first_cookie_name = f"szlg_login_{self.first.pk}"
+        first_cookie = self.client.cookies[first_cookie_name]
+        first_token = BrowserAccountToken.objects.get(user=self.first)
+
+        self.assertTrue(first_cookie["httponly"])
+        self.assertEqual(first_cookie["path"], "/login/")
+        self.assertEqual(
+            first_token.token_hash,
+            hashlib.sha256(first_cookie.value.encode("ascii")).hexdigest(),
+        )
+        self.assertNotEqual(first_token.token_hash, first_cookie.value)
+        self.assertAlmostEqual(
+            (first_token.expires_at - timezone.now()).total_seconds(),
+            7 * 24 * 60 * 60,
+            delta=2,
+        )
+
+        add_account_page = self.client.post(
+            "/login/switch/start/",
+            {"add_account": "1", "next": "/dashboard/"},
+        )
+        self.assertEqual(add_account_page.status_code, 302)
+        self.assertIn("add_account=1", add_account_page["Location"])
+
+        self._password_login(self.second.email, add_account="1")
+        second_cookie_name = f"szlg_login_{self.second.pk}"
+        self.assertEqual(
+            str(self.client.session["_auth_user_id"]), str(self.first.pk)
+        )
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.first).exists())
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.second).exists())
+        chooser = self.client.get("/login/?switch=1")
+        self.assertContains(chooser, self.first.email)
+        self.assertContains(chooser, self.second.email)
+        self.assertContains(chooser, "Ezt a fiókot használod")
+        self.assertContains(chooser, "Bejelentkezve")
+
+        switched_to_second = self.client.post(
+            "/login/switch/",
+            {"account_id": self.second.pk, "next": "/dashboard/"},
+        )
+        self.assertRedirects(
+            switched_to_second, "/dashboard/", fetch_redirect_response=False
+        )
+        self.assertEqual(
+            str(self.client.session["_auth_user_id"]), str(self.second.pk)
+        )
+        self.first.refresh_from_db()
+        self.assertEqual(self.first.last_login, first_authenticated_at)
+        self.assertEqual(self.client.cookies[first_cookie_name].value, first_cookie.value)
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.second).exists())
+
+        switched_to_first = self.client.post(
+            "/login/switch/",
+            {"account_id": self.first.pk, "next": "/dashboard/"},
+        )
+        self.assertRedirects(
+            switched_to_first, "/dashboard/", fetch_redirect_response=False
+        )
+        self.assertEqual(
+            str(self.client.session["_auth_user_id"]), str(self.first.pk)
+        )
+        rotated_cookie = self.client.cookies[first_cookie_name].value
+        self.assertNotEqual(rotated_cookie, first_cookie.value)
+        first_token.refresh_from_db()
+        self.assertEqual(
+            first_token.token_hash,
+            hashlib.sha256(rotated_cookie.encode("ascii")).hexdigest(),
+        )
+        self.assertIn(second_cookie_name, self.client.cookies)
+
+    def test_adding_an_account_with_a_passkey_keeps_the_current_session(self):
+        self._password_login(self.first.email)
+        self.client.post(
+            "/login/switch/start/",
+            {"add_account": "1", "next": "/dashboard/"},
+        )
+
+        with patch("api.web_views.verify_authentication", return_value=self.second):
+            response = self.client.post(
+                "/login/passkey/verify/",
+                data=json.dumps(
+                    {
+                        "challenge_id": "add-account-challenge",
+                        "credential": {},
+                        "add_account": True,
+                        "next": "/dashboard/",
+                    }
+                ),
+                content_type="application/json",
+            )
+
+        self.assertEqual(
+            response.json(),
+            {"redirect": "/login/?switch=1&next=%2Fdashboard%2F"},
+        )
+        self.assertEqual(
+            str(self.client.session["_auth_user_id"]), str(self.first.pk)
+        )
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.first).exists())
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.second).exists())
+        chooser = self.client.get(response.json()["redirect"])
+        self.assertContains(chooser, self.first.email)
+        self.assertContains(chooser, self.second.email)
+
+    def test_switch_start_preserves_an_existing_authenticated_session(self):
+        self.client.force_login(self.first)
+
+        response = self.client.post(
+            "/login/switch/start/", {"next": "/security/"}
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("switch=1", response["Location"])
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.first).exists())
+        self.assertIn(f"szlg_login_{self.first.pk}", response.cookies)
+        chooser = self.client.get(response["Location"])
+        self.assertContains(chooser, "Ezt a fiókot használod")
+
+    def test_expired_django_session_can_resume_from_a_valid_account_token(self):
+        self._password_login(self.first.email)
+        self.client.cookies.pop(settings.SESSION_COOKIE_NAME, None)
+
+        response = self.client.post(
+            "/login/switch/start/", {"next": "/dashboard/"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("switch=1", response["Location"])
+        chooser = self.client.get(response["Location"])
+        self.assertContains(chooser, "Bejelentkezve")
+
+        switched = self.client.post(
+            "/login/switch/",
+            {"account_id": self.first.pk, "next": "/dashboard/"},
+        )
+        self.assertRedirects(switched, "/dashboard/", fetch_redirect_response=False)
+        self.assertEqual(
+            str(self.client.session["_auth_user_id"]), str(self.first.pk)
+        )
+
+    def test_browser_account_token_lifetime_uses_global_config(self):
+        config = GlobalConfig.get_solo()
+        config.browser_account_token_lifetime_days = 3
+        config.save(update_fields=["browser_account_token_lifetime_days"])
+
+        self._password_login(self.first.email)
+
+        token = BrowserAccountToken.objects.get(user=self.first)
+        self.assertAlmostEqual(
+            (token.expires_at - timezone.now()).total_seconds(),
+            3 * 24 * 60 * 60,
+            delta=2,
+        )
+
+    def test_configured_account_limit_evicts_oldest_account_and_token(self):
+        config = GlobalConfig.get_solo()
+        config.max_remembered_accounts = 1
+        config.save(update_fields=["max_remembered_accounts"])
+
+        self._password_login(self.first.email)
+        self._password_login(self.second.email, add_account="1")
+
+        self.assertFalse(BrowserAccountToken.objects.filter(user=self.first).exists())
+        chooser = self.client.get("/login/?switch=1")
+        self.assertContains(chooser, self.first.email)
+        self.assertContains(chooser, self.second.email)
+        self.assertContains(chooser, "Ezt a fiókot használod")
+
+    def test_expired_token_is_marked_logged_out_and_requires_password(self):
+        self._password_login(self.first.email)
+        self._password_login(self.second.email, add_account="1")
+        self.client.post(
+            "/login/switch/",
+            {"account_id": self.second.pk, "next": "/dashboard/"},
+        )
+        token = BrowserAccountToken.objects.get(user=self.first)
+        token.expires_at = timezone.now() - timedelta(seconds=1)
+        token.save(update_fields=["expires_at"])
+
+        chooser = self.client.get("/login/?switch=1")
+        self.assertContains(chooser, self.first.email)
+        self.assertContains(chooser, "<i>Kijelentkezve</i>", html=True)
+
+        response = self.client.post(
+            "/login/switch/",
+            {"account_id": self.first.pk, "next": "/dashboard/"},
+        )
+        self.assertEqual(response.status_code, 302)
+        password_page = self.client.get(response["Location"])
+        self.assertContains(password_page, 'name="password"')
+        self.assertContains(password_page, self.first.email)
+        self.assertFalse(BrowserAccountToken.objects.filter(user=self.first).exists())
+        self.assertEqual(
+            str(self.client.session["_auth_user_id"]), str(self.second.pk)
+        )
+
+    def test_logout_revokes_only_the_current_account_token(self):
+        self._password_login(self.first.email)
+        self._password_login(self.second.email, add_account="1")
+        self.client.post(
+            "/login/switch/",
+            {"account_id": self.second.pk, "next": "/dashboard/"},
+        )
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.first).exists())
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.second).exists())
+
+        self.client.post("/logout/")
+
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.first).exists())
+        self.assertFalse(BrowserAccountToken.objects.filter(user=self.second).exists())
+        chooser = self.client.get("/login/")
+        self.assertContains(chooser, self.first.email)
+        self.assertContains(chooser, self.second.email)
+        self.assertContains(chooser, "Bejelentkezve")
+        self.assertContains(chooser, "<i>Kijelentkezve</i>", html=True)
+
+    def test_selector_can_sign_out_one_noncurrent_account_only(self):
+        self._password_login(self.first.email)
+        self._password_login(self.second.email, add_account="1")
+
+        response = self.client.post(
+            "/login/accounts/logout/",
+            {"account_id": self.second.pk, "next": "/dashboard/"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            str(self.client.session["_auth_user_id"]), str(self.first.pk)
+        )
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.first).exists())
+        self.assertFalse(BrowserAccountToken.objects.filter(user=self.second).exists())
+        chooser = self.client.get(response["Location"])
+        self.assertContains(chooser, self.second.email)
+        self.assertContains(chooser, "<i>Kijelentkezve</i>", html=True)
+
+    def test_selector_can_remove_an_account_from_memory(self):
+        self._password_login(self.first.email)
+        self._password_login(self.second.email, add_account="1")
+
+        response = self.client.post(
+            "/login/accounts/remove/",
+            {"account_id": self.second.pk, "next": "/dashboard/"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            str(self.client.session["_auth_user_id"]), str(self.first.pk)
+        )
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.first).exists())
+        self.assertFalse(BrowserAccountToken.objects.filter(user=self.second).exists())
+        chooser = self.client.get(response["Location"])
+        self.assertContains(chooser, self.first.email)
+        self.assertNotContains(chooser, self.second.email)
+
+    def test_selector_can_sign_out_the_current_account_and_keep_it_listed(self):
+        self._password_login(self.first.email)
+        chooser = self.client.post(
+            "/login/switch/start/", {"next": "/dashboard/"}
+        )
+        self.assertEqual(chooser.status_code, 302)
+        selector = self.client.get(chooser["Location"])
+        self.assertContains(selector, "Kijelentkezés ezen az eszközön")
+        self.assertContains(selector, "Eltávolítás a memóriából")
+
+        response = self.client.post(
+            "/login/accounts/logout/",
+            {"account_id": self.first.pk, "next": "/dashboard/"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertFalse(BrowserAccountToken.objects.filter(user=self.first).exists())
+        signed_out_selector = self.client.get(response["Location"])
+        self.assertContains(signed_out_selector, self.first.email)
+        self.assertContains(signed_out_selector, "<i>Kijelentkezve</i>", html=True)
+
+    def test_dashboard_header_uses_avatar_menu_for_switch_and_logout(self):
+        self._password_login(self.first.email)
+
+        dashboard = self.client.get("/dashboard/")
+
+        self.assertContains(dashboard, 'class="user-menu"')
+        self.assertContains(dashboard, 'class="user-menu-trigger"')
+        self.assertContains(dashboard, "Fiókváltás / fiókok kezelése")
+        self.assertContains(dashboard, "Másik fiók hozzáadása")
+        self.assertContains(dashboard, "Kijelentkezés")
+
+    def test_password_change_invalidates_the_remembered_browser_token(self):
+        self._password_login(self.first.email)
+        self.first.set_password("a-new-strong-password-123!")
+        self.first.save(update_fields=["password"])
+
+        chooser = self.client.get("/login/")
+
+        self.assertContains(chooser, "<i>Kijelentkezve</i>", html=True)
+        self.assertFalse(BrowserAccountToken.objects.filter(user=self.first).exists())
+
+    def test_deactivation_revokes_tokens_even_if_the_account_is_reactivated(self):
+        self._password_login(self.first.email)
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.first).exists())
+
+        self.first.is_active = False
+        self.first.save(update_fields=["is_active"])
+        self.assertFalse(BrowserAccountToken.objects.filter(user=self.first).exists())
+
+        self.first.is_active = True
+        self.first.save(update_fields=["is_active"])
+        self.assertFalse(BrowserAccountToken.objects.filter(user=self.first).exists())
+
 
 @override_settings(
     SECURE_SSL_REDIRECT=False,
@@ -1899,12 +2418,15 @@ class DurableOAuthGrantTests(TestCase):
         params = {**self.authorization, **overrides}
         return "/o/authorize/?" + urlencode(params)
 
-    def _approve_first_grant(self):
+    def _approve_first_grant(self, **extra_values):
         consent = self.client.get(self._authorization_url())
         self.assertEqual(consent.status_code, 200)
         parser = HiddenInputParser()
         parser.feed(consent.content.decode())
-        return self.client.post(parser.form_action, {**parser.values, "allow": "true"})
+        return self.client.post(
+            parser.form_action,
+            {**parser.values, "allow": "true", **extra_values},
+        )
 
     def test_approved_grant_is_persistent_and_returns_to_confirmation_not_consent(self):
         self.user.profile_picture_allowed = True
@@ -1914,7 +2436,7 @@ class DurableOAuthGrantTests(TestCase):
         self.assertEqual(approval.status_code, 302)
         connection = UserAppConnection.objects.get(user=self.user, application=self.application)
         self.assertEqual(set(connection.scopes), {"openid", "profile", "email"})
-        self.assertEqual(connection.interaction_mode, UserAppConnection.InteractionMode.CONFIRM)
+        self.assertEqual(connection.interaction_mode, UserAppConnection.InteractionMode.INHERIT)
 
         confirmation = self.client.get(self._authorization_url(state="second-state"))
         self.assertEqual(confirmation.status_code, 200)
@@ -1937,6 +2459,25 @@ class DurableOAuthGrantTests(TestCase):
         )
         self.assertEqual(replay.status_code, 400)
 
+    def test_oauth_other_account_action_keeps_the_current_login(self):
+        self._approve_first_grant()
+        confirmation = self.client.get(self._authorization_url(state="switch-state"))
+        self.assertEqual(confirmation.status_code, 200)
+        self.assertContains(confirmation, 'action="/login/switch/start/"')
+        self.assertNotContains(confirmation, 'action="/logout/"')
+
+        response = self.client.post(
+            "/login/switch/start/",
+            {"next": confirmation.context["next_url"]},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("switch=1", response["Location"])
+        self.assertEqual(
+            str(self.client.session["_auth_user_id"]), str(self.user.pk)
+        )
+        self.assertTrue(BrowserAccountToken.objects.filter(user=self.user).exists())
+
     def test_automatic_mode_skips_confirmation_but_new_scopes_need_consent(self):
         UserAppConnection.objects.create(
             user=self.user,
@@ -1952,6 +2493,87 @@ class DurableOAuthGrantTests(TestCase):
         expanded = self.client.get(self._authorization_url(scope="openid profile groups"))
         self.assertEqual(expanded.status_code, 200)
         self.assertContains(expanded, "Hozzáférés engedélyezése")
+
+    def test_grant_checkbox_sets_an_app_override_and_same_scopes_need_no_new_grant(self):
+        self.user.grant_interaction_default = "confirm"
+        self.user.save(update_fields=["grant_interaction_default"])
+        consent = self.client.get(self._authorization_url())
+        self.assertContains(consent, 'name="grant_auto_login"')
+
+        approval = self._approve_first_grant(grant_auto_login="1")
+
+        self.assertEqual(approval.status_code, 302)
+        connection = UserAppConnection.objects.get(
+            user=self.user, application=self.application
+        )
+        self.assertEqual(
+            connection.interaction_mode,
+            UserAppConnection.InteractionMode.AUTOMATIC,
+        )
+        same_scopes = self.client.get(self._authorization_url())
+        self.assertEqual(same_scopes.status_code, 302)
+        self.assertNotEqual(same_scopes["Location"], self._authorization_url())
+
+        additional_scope = self.client.get(
+            self._authorization_url(scope="openid profile email groups")
+        )
+        self.assertEqual(additional_scope.status_code, 200)
+        self.assertContains(additional_scope, "Hozzáférés engedélyezése")
+
+    def test_user_default_is_inherited_and_app_mode_can_override_it(self):
+        self.user.grant_interaction_default = UserAppConnection.InteractionMode.AUTOMATIC
+        self.user.save(update_fields=["grant_interaction_default"])
+        consent = self.client.get(self._authorization_url())
+        self.assertNotContains(
+            consent, 'name="grant_auto_login" value="1" checked'
+        )
+        self._approve_first_grant()
+        connection = UserAppConnection.objects.get(
+            user=self.user, application=self.application
+        )
+
+        self.assertEqual(
+            connection.interaction_mode,
+            UserAppConnection.InteractionMode.INHERIT,
+        )
+        inherited = self.client.get(self._authorization_url())
+        self.assertEqual(inherited.status_code, 302)
+
+        connection.interaction_mode = UserAppConnection.InteractionMode.CONFIRM
+        connection.save(update_fields=["interaction_mode"])
+        overridden = self.client.get(self._authorization_url())
+        self.assertEqual(overridden.status_code, 200)
+        self.assertContains(overridden, "A következő applikációba tervezel újra bejelentkezni")
+
+    def test_grant_preference_is_reasked_at_the_configured_frequency(self):
+        config = GlobalConfig.get_solo()
+        config.grant_preference_prompt_frequency = (
+            GlobalConfig.GrantPreferenceFrequency.EVERY_N_APP
+        )
+        config.grant_preference_prompt_every_n_grants = 1
+        config.save()
+        self._approve_first_grant(grant_auto_login="1")
+
+        # One normal authorization is allowed; the next one asks again.
+        self.assertEqual(self.client.get(self._authorization_url()).status_code, 302)
+        declaration = self.client.get(self._authorization_url())
+        self.assertEqual(declaration.status_code, 200)
+        self.assertContains(declaration, 'name="grant_auto_login"')
+
+        parser = HiddenInputParser()
+        parser.feed(declaration.content.decode())
+        response = self.client.post(
+            parser.form_action,
+            {**parser.values, "allow": "true"},
+        )
+        self.assertEqual(response.status_code, 302)
+        connection = UserAppConnection.objects.get(
+            user=self.user, application=self.application
+        )
+        self.assertEqual(
+            connection.interaction_mode,
+            UserAppConnection.InteractionMode.INHERIT,
+        )
 
     def test_confirmation_can_return_interaction_required_without_ui_for_prompt_none(self):
         UserAppConnection.objects.create(

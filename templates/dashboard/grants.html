@@ -39,9 +39,13 @@
           {% csrf_token %}
           <label for="interaction-{{ grant.application.pk }}">Következő belépések</label>
           <select id="interaction-{{ grant.application.pk }}" name="interaction_mode">
+            <option value="inherit" {% if grant.interaction_mode == "inherit" %}selected{% endif %}>Felhasználói alapbeállítás követése</option>
             <option value="auto" {% if grant.interaction_mode == "auto" %}selected{% endif %}>Automatikus átirányítás</option>
             <option value="confirm" {% if grant.interaction_mode == "confirm" %}selected{% endif %}>Megerősítés és fiókváltás</option>
           </select>
+          {% if grant.interaction_mode == "inherit" %}
+            <span class="muted">Aktuális alapbeállítás: {% if grant.effective_interaction_mode == "auto" %}automatikus átirányítás{% else %}megerősítés és fiókváltás{% endif %}</span>
+          {% endif %}
           <button type="submit" class="btn outline">Mentés</button>
         </form>
       {% endif %}

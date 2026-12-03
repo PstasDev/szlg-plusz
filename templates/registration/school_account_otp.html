@@ -9,13 +9,14 @@
   {% for error in form.non_field_errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
   <form method="post">
     {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url }}">
     <div class="field">
       {{ form.code }}
       <label for="{{ form.code.id_for_label }}">{{ form.code.label }}</label>
     </div>
     {% for error in form.code.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
     <div class="actions">
-      <a class="btn text" href="{% url 'school-account-setup' %}">Új kód kérése</a>
+      <a class="btn text" href="{% url 'school-account-setup' %}?next={{ next_url|urlencode }}">Új kód kérése</a>
       <button class="btn" type="submit">Ellenőrzés</button>
     </div>
   </form>

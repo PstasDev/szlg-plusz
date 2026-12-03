@@ -8,6 +8,7 @@
   {% for error in form.non_field_errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
   <form method="post">
     {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url }}">
     <div class="field">
       {{ form.email }}
       <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
@@ -15,7 +16,7 @@
     {% for error in form.email.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
     <p class="muted">Ha már van fiókod, e-mailben küldünk egy kódot. Ha még nincs, az adataid megadása után a fiók adminisztrátori felülvizsgálatra kerül.</p>
     <div class="actions">
-      <a class="btn text" href="{% url 'login' %}">Vissza a bejelentkezéshez</a>
+      <a class="btn text" href="{% url 'login' %}?next={{ next_url|urlencode }}">Vissza a bejelentkezéshez</a>
       <button class="btn" type="submit">Tovább</button>
     </div>
   </form>

@@ -44,12 +44,21 @@
       <input type="hidden" name="claims" value="{{ form.claims.value|default:'' }}">
       <input type="hidden" name="resource" value="{{ form.resource.value|default:'' }}">
       <input type="hidden" name="interaction_ticket" value="{{ interaction_ticket }}">
+      {% if show_interaction_preference %}
+        <p class="note grant-auto-choice">
+          <label>
+            <input type="checkbox" name="grant_auto_login" value="1" {% if auto_login_selected %}checked{% endif %}>
+            Legközelebb automatikusan lépjek be ebbe az alkalmazásba.
+          </label>
+          <span class="muted">Ha nincs bejelölve, az alkalmazás korábbi beállítása vagy a felhasználói alapbeállításod marad érvényben. Apponként az Engedélyek oldalon módosíthatod.</span>
+        </p>
+      {% endif %}
       <div class="actions oauth-actions">
         <button class="btn outline" type="submit" name="allow" value="false">Mégse</button>
         <button class="btn outline" type="submit" name="allow" value="true">Folytatás</button>
       </div>
     </form>
-    <form method="post" action="{% url 'logout' %}" class="actions oauth-other-account">
+    <form method="post" action="{% url 'account-switch-start' %}" class="actions oauth-other-account">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ next_url }}">
       <button class="btn text block" type="submit">Másik fiók használata</button>

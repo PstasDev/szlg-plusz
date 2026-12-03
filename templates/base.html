@@ -22,6 +22,8 @@
   </script>
   <link rel="stylesheet" href="{% static 'css/theme.css' %}">
   <link rel="stylesheet" href="{% static 'css/privacy.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/cookieconsent/3.3.0/cookieconsent.css' %}">
+  <link rel="stylesheet" href="{% static 'css/szlg-consent.css' %}">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -43,6 +45,7 @@
       <span>Kőbányai Szent László Gimnázium</span>
       <a class="privacy-footer-link" href="{% url 'privacy' %}">Adatkezelési tájékoztató</a>
       <a class="privacy-footer-link" href="{% url 'terms' %}">Általános Szerződési Feltételek</a>
+      <button type="button" class="privacy-footer-link szlg-cookie-settings" data-szlg-cookie-settings hidden>Süti-beállítások</button>
       <button type="button" class="btn text" id="theme-toggle">Világos mód</button>
     </div>
   </div>
@@ -61,6 +64,9 @@
       });
     })();
   </script>
+  <script defer src="{% static 'vendor/cookieconsent/3.3.0/cookieconsent.umd.js' %}"></script>
+  <script defer src="{% static 'js/sso-cookie-consent-config.js' %}"></script>
+  <script defer src="{% static 'js/szlg-consent.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

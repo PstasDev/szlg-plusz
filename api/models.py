@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
@@ -211,6 +212,11 @@ class AccountReviewStatus(models.TextChoices):
     REJECTED = "rejected", "Elutasítva"
 
 
+class GrantInteractionDefault(models.TextChoices):
+    AUTOMATIC = "auto", "Automatikus átirányítás"
+    CONFIRM = "confirm", "Megerősítés és fiókváltás"
+
+
 class CustomUser(AbstractUser):
     username = None
     email = models.EmailField(unique=True)
@@ -237,6 +243,16 @@ class CustomUser(AbstractUser):
         choices=AccountReviewStatus.choices,
         default=AccountReviewStatus.NOT_REQUIRED,
         db_index=True,
+    )
+    grant_interaction_default = models.CharField(
+        "alkalmazás-bejelentkezési alapbeállítás",
+        max_length=8,
+        choices=GrantInteractionDefault.choices,
+        default=GrantInteractionDefault.CONFIRM,
+        help_text=(
+            "Az alkalmazások alapértelmezett belépési módja. Az Engedélyek oldalon "
+            "alkalmazásonként felülírhatod."
+        ),
     )
     privacy_consent_at = models.DateTimeField(
         "adatkezelési hozzájárulás időpontja",
@@ -437,6 +453,17 @@ class CustomUser(AbstractUser):
 
     def save(self, *args, **kwargs):
         self.email = self.email.strip().lower()
+        was_active = None
+        update_fields = kwargs.get("update_fields")
+        active_may_change = (
+            update_fields is None
+            or "is_active" in update_fields
+            or "account_review_status" in update_fields
+        )
+        if self.pk and active_may_change:
+            was_active = type(self).objects.filter(pk=self.pk).values_list(
+                "is_active", flat=True
+            ).first()
 
         if self.account_review_status in {
             AccountReviewStatus.PENDING,
@@ -463,6 +490,8 @@ class CustomUser(AbstractUser):
             self.email_verified = True
 
         super().save(*args, **kwargs)
+        if was_active is not None and bool(was_active) != bool(self.is_active):
+            BrowserAccountToken.objects.filter(user_id=self.pk).delete()
 
     def __str__(self) -> str:
         return self.email
@@ -1002,6 +1031,7 @@ class UserAppConnection(models.Model):
     """A user's durable consent and sign-in preference for one OAuth app."""
 
     class InteractionMode(models.TextChoices):
+        INHERIT = "inherit", "Felhasználói alapbeállítás követése"
         AUTOMATIC = "auto", "Automatikus átirányítás"
         CONFIRM = "confirm", "Megerősítés és fiókváltás"
 
@@ -1026,10 +1056,10 @@ class UserAppConnection(models.Model):
         "belépési mód",
         max_length=8,
         choices=InteractionMode.choices,
-        default=InteractionMode.CONFIRM,
+        default=InteractionMode.INHERIT,
         help_text=(
-            "Automatikus módban a korábban engedélyezett alkalmazás azonnal továbbirányít; "
-            "megerősítésnél belépés előtt egy fiókválasztó oldal jelenik meg."
+            "A felhasználói alapbeállítás követése mellett automatikus vagy megerősítéses "
+            "módot is választhatsz ehhez az alkalmazáshoz."
         ),
     )
     created_at = models.DateTimeField("első engedélyezés", auto_now_add=True)
@@ -1050,17 +1080,234 @@ class UserAppConnection(models.Model):
         return f"{self.user.email} · {self.application.name}"
 
 
+class UserPromptState(models.Model):
+    """Per-user (and, for passkey offers, per-device) prompt frequency state."""
+
+    class PromptKind(models.TextChoices):
+        STUDENT_PROFILE = "student_profile", "Hiányzó diákadatok"
+        PASSKEY = "passkey", "Jelkulcs-ajánlat"
+
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="prompt_states",
+        verbose_name="felhasználó",
+    )
+    prompt_kind = models.CharField("ajánlat típusa", max_length=24, choices=PromptKind.choices)
+    device_key = models.CharField(
+        "eszközazonosító",
+        max_length=64,
+        blank=True,
+        default="",
+        help_text="A jelkulcs-ajánlat gyakoriságánál használt aláírt böngészőazonosító.",
+    )
+    eligible_login_count = models.PositiveIntegerField(default=0)
+    last_prompt_login_count = models.PositiveIntegerField(default=0)
+    last_prompted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "ajánlat-megjelenítési állapot"
+        verbose_name_plural = "ajánlat-megjelenítési állapotok"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "prompt_kind", "device_key"),
+                name="api_unique_user_prompt_state",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user.email} · {self.get_prompt_kind_display()}"
+
+
+class GrantPreferencePromptState(models.Model):
+    """Tracks when an automatic-login preference was last declared."""
+
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="grant_preference_prompt_states",
+        verbose_name="felhasználó",
+    )
+    application = models.ForeignKey(
+        "oauth2_provider.Application",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="grant_preference_prompt_states",
+        verbose_name="alkalmazás",
+        help_text="Üresen hagyva a felhasználó összes alkalmazására vonatkozik.",
+    )
+    authorization_count = models.PositiveIntegerField(default=0)
+    last_declared_authorization_count = models.PositiveIntegerField(default=0)
+    last_declared_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "automatikus belépési nyilatkozat állapota"
+        verbose_name_plural = "automatikus belépési nyilatkozatok állapotai"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "application"),
+                condition=models.Q(application__isnull=False),
+                name="api_unique_user_app_grant_prompt_state",
+            ),
+            models.UniqueConstraint(
+                fields=("user",),
+                condition=models.Q(application__isnull=True),
+                name="api_unique_user_grant_prompt_state",
+            ),
+        ]
+
+
+class BrowserAccountToken(models.Model):
+    """Hashed, per-browser credential used only to restore an account login."""
+
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="browser_account_tokens",
+        verbose_name="felhasználó",
+    )
+    token_hash = models.CharField("token hash", max_length=64, unique=True, editable=False)
+    session_auth_hash = models.CharField(max_length=128, editable=False)
+    expires_at = models.DateTimeField("lejárat", db_index=True)
+    created_at = models.DateTimeField("létrehozva", auto_now_add=True)
+    last_used_at = models.DateTimeField("utoljára használva", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "böngészős fiókváltó token"
+        verbose_name_plural = "böngészős fiókváltó tokenek"
+        ordering = ("-created_at",)
+
+    def __str__(self) -> str:
+        return f"{self.user.email} · {self.expires_at:%Y-%m-%d %H:%M}"
+
+
 class GlobalConfig(SingletonModel):
     """Site-wide settings. Exactly one row exists; it is created by a migration."""
 
-    promote_passkey = models.BooleanField(
-        "jelkulcs ajánlása",
-        default=True,
+    class LoginPromptFrequency(models.TextChoices):
+        RECOMMENDED = "recommended", "Ajánlott (első alkalom, majd időközönként)"
+        NEVER = "never", "Soha"
+        EVERY_LOGIN = "every_login", "Minden jogosult bejelentkezésnél"
+        EVERY_N_LOGINS = "every_n_logins", "Minden N. jogosult bejelentkezésnél"
+        EVERY_N_DAYS = "every_n_days", "N naponta"
+
+    class GrantPreferenceFrequency(models.TextChoices):
+        NEVER = "never", "Soha (csak új vagy bővített grantnél)"
+        EVERY_N_APP = "every_n_app", "N alkalmazás-bejelentkezésenként / app"
+        EVERY_N_USER = "every_n_user", "N alkalmazás-bejelentkezésenként / felhasználó"
+        EVERY_N_DAYS = "every_n_days", "N naponta / felhasználó"
+
+    browser_account_token_lifetime_days = models.PositiveSmallIntegerField(
+        "böngészős fiókváltó token élettartama (nap)",
+        default=7,
+        validators=[MinValueValidator(1), MaxValueValidator(30)],
         help_text=(
-            "Ha be van kapcsolva, a jelszavas bejelentkezés után egy képernyő felajánlja "
-            "a jelkulcs gyors beállítását azoknak, akiknek még nincs, illetve azoknak, "
-            "akik jelszóval léptek be egy olyan eszközön, ahol még nincs jelkulcsuk."
+            "Ennyi ideig lehet ezen a böngészőn jelszó nélkül fiókot váltani. "
+            "A lejárat fiókváltáskor sem hosszabbodik meg; utána a felhasználónak "
+            "újra hitelesítenie kell magát. A módosítás az új tokenekre érvényes; "
+            "a már kiadottak lejárata nem változik. "
+            "Biztonsági korlát: 1–30 nap."
         ),
+    )
+    account_chooser_lifetime_days = models.PositiveSmallIntegerField(
+        "fióklista megőrzési ideje (nap)",
+        default=90,
+        validators=[MinValueValidator(1), MaxValueValidator(365)],
+        help_text=(
+            "Csak a fiókválasztó listát őrzi meg; önmagában nem engedélyez belépést. "
+            "A kijelentkezett fiókok is láthatók maradnak eddig. Érték: 1–365 nap."
+        ),
+    )
+    max_remembered_accounts = models.PositiveSmallIntegerField(
+        "megjegyezhető fiókok legnagyobb száma",
+        default=5,
+        validators=[MinValueValidator(1), MaxValueValidator(10)],
+        help_text="A fiókválasztó legfeljebb ennyi legutóbb használt fiókot mutat (1–10).",
+    )
+    oidc_access_token_lifetime_seconds = models.PositiveIntegerField(
+        "OIDC access token élettartama (másodperc)",
+        default=3600,
+        validators=[MinValueValidator(60), MaxValueValidator(86400)],
+        help_text=(
+            "Az alkalmazásoknak kiadott hozzáférési token élettartama. "
+            "Az új tokenekre érvényes (3600 másodperc = 1 óra); megengedett "
+            "tartomány: 60–86 400 másodperc."
+        ),
+    )
+    oidc_id_token_lifetime_seconds = models.PositiveIntegerField(
+        "OIDC ID token élettartama (másodperc)",
+        default=3600,
+        validators=[MinValueValidator(60), MaxValueValidator(86400)],
+        help_text=(
+            "Az alkalmazásoknak kiadott aláírt ID token élettartama. "
+            "Az új tokenekre érvényes (3600 másodperc = 1 óra); megengedett "
+            "tartomány: 60–86 400 másodperc."
+        ),
+    )
+
+    student_profile_prompt_frequency = models.CharField(
+        "hiányzó diákadatok bekérésének gyakorisága",
+        max_length=20,
+        choices=LoginPromptFrequency.choices,
+        default=LoginPromptFrequency.RECOMMENDED,
+        help_text="A profiloldal csak a még hiányzó mezőket kéri be.",
+    )
+    student_profile_prompt_every_n_logins = models.PositiveSmallIntegerField(
+        "diákadat-bekérés: bejelentkezések száma",
+        default=10,
+        validators=[MinValueValidator(1)],
+        help_text="Az első bekérés után ennyi jogosult belépésenként jelenjen meg újra.",
+    )
+    student_profile_prompt_interval_days = models.PositiveSmallIntegerField(
+        "diákadat-bekérés: napok száma",
+        default=30,
+        validators=[MinValueValidator(1)],
+        help_text="Az ajánlott beállítás ennyi naponta ismétli a bekérést.",
+    )
+    passkey_prompt_frequency = models.CharField(
+        "jelkulcs-ajánlat gyakorisága",
+        max_length=20,
+        choices=LoginPromptFrequency.choices,
+        default=LoginPromptFrequency.RECOMMENDED,
+        help_text=(
+            "A gyakoriság csak azokra a jelszavas belépésekre vonatkozik, amelyeknél "
+            "az adott böngészőn még nincs ismert jelkulcs."
+        ),
+    )
+    passkey_prompt_every_n_logins = models.PositiveSmallIntegerField(
+        "jelkulcs-ajánlat: bejelentkezések száma",
+        default=10,
+        validators=[MinValueValidator(1)],
+        help_text="Az első ajánlat után ennyi jogosult jelszavas belépésenként jelenjen meg újra.",
+    )
+    passkey_prompt_interval_days = models.PositiveSmallIntegerField(
+        "jelkulcs-ajánlat: napok száma",
+        default=30,
+        validators=[MinValueValidator(1)],
+        help_text="Az ajánlott beállítás ennyi naponta ismétli az ajánlatot eszközönként.",
+    )
+    grant_preference_prompt_frequency = models.CharField(
+        "automatikus belépési nyilatkozat gyakorisága",
+        max_length=20,
+        choices=GrantPreferenceFrequency.choices,
+        default=GrantPreferenceFrequency.NEVER,
+        help_text=(
+            "A friss vagy bővített grant képernyőjén mindig megadható a nyilatkozat; "
+            "ez a beállítás azt szabályozza, hogy meglévő grantnél mikor kérdezzünk rá újra."
+        ),
+    )
+    grant_preference_prompt_every_n_grants = models.PositiveSmallIntegerField(
+        "nyilatkozat: alkalmazás-bejelentkezések száma",
+        default=5,
+        validators=[MinValueValidator(1)],
+        help_text="Ennyi sikeres alkalmazás-bejelentkezés után kérjük újra a nyilatkozatot.",
+    )
+    grant_preference_prompt_interval_days = models.PositiveSmallIntegerField(
+        "nyilatkozat: napok száma",
+        default=180,
+        validators=[MinValueValidator(1)],
+        help_text="Ennyi nap elteltével kérjük újra a nyilatkozatot.",
     )
 
     school_domain = models.CharField(

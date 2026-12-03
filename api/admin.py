@@ -253,6 +253,10 @@ class CustomUserAdmin(UserAdmin):
                 "fields": ("profile_picture_allowed", "profile_picture_url"),
             },
         ),
+        (
+            "Alkalmazás-bejelentkezési alapbeállítás",
+            {"fields": ("grant_interaction_default",)},
+        ),
         ("Importálási előzmények", {"fields": ("import_sources",)}),
         ("Iskolai csoportok", {"fields": ("manual_groups",)}),
         (
@@ -601,6 +605,67 @@ class GlobalConfigAdmin(SingletonModelAdmin):
     """Single-row settings: no add or delete, the list page opens the form directly."""
 
     filter_horizontal = ("administrator_contacts",)
+    fieldsets = (
+        (
+            "Hiányzó diákadatok bekérése",
+            {
+                "fields": (
+                    "student_profile_prompt_frequency",
+                    "student_profile_prompt_every_n_logins",
+                    "student_profile_prompt_interval_days",
+                )
+            },
+        ),
+        (
+            "Jelkulcs-ajánlat",
+            {
+                "fields": (
+                    "passkey_prompt_frequency",
+                    "passkey_prompt_every_n_logins",
+                    "passkey_prompt_interval_days",
+                )
+            },
+        ),
+        (
+            "Automatikus alkalmazás-belépés nyilatkozata",
+            {
+                "fields": (
+                    "grant_preference_prompt_frequency",
+                    "grant_preference_prompt_every_n_grants",
+                    "grant_preference_prompt_interval_days",
+                )
+            },
+        ),
+        (
+            "Böngészős fiókváltás",
+            {
+                "fields": (
+                    "browser_account_token_lifetime_days",
+                    "account_chooser_lifetime_days",
+                    "max_remembered_accounts",
+                )
+            },
+        ),
+        (
+            "OIDC-tokenek élettartama",
+            {
+                "fields": (
+                    "oidc_access_token_lifetime_seconds",
+                    "oidc_id_token_lifetime_seconds",
+                )
+            },
+        ),
+        (
+            "Iskolai beállítások és dokumentumok",
+            {
+                "fields": (
+                    "school_domain",
+                    "terms_of_service_url",
+                    "administrator_contacts",
+                )
+            },
+        ),
+    )
 
 @admin.register(Tagozat)
 class TagozatAdmin(admin.ModelAdmin):

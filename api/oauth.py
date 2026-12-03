@@ -1,8 +1,12 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from oauth2_provider.oauth2_validators import OAuth2Validator
 from oauth2_provider.models import Application
 
 from .access import can_access_school_features
 from .directory import user_school_group_keys
+from .models import GlobalConfig
 
 
 class SZLGPlusOAuth2Validator(OAuth2Validator):
@@ -14,6 +18,19 @@ class SZLGPlusOAuth2Validator(OAuth2Validator):
         "application_required_groups": "groups",
         "application_group_access": "groups",
     }
+
+    def save_bearer_token(self, token, request, *args, **kwargs):
+        """Use the admin-configured lifetime in both storage and token response."""
+        token["expires_in"] = GlobalConfig.get_solo().oidc_access_token_lifetime_seconds
+        return super().save_bearer_token(token, request, *args, **kwargs)
+
+    def get_id_token_dictionary(self, token, token_handler, request):
+        claims, _ = super().get_id_token_dictionary(token, token_handler, request)
+        expiration_time = timezone.now() + timedelta(
+            seconds=GlobalConfig.get_solo().oidc_id_token_lifetime_seconds
+        )
+        claims["exp"] = int(expiration_time.timestamp())
+        return claims, expiration_time
 
     def get_additional_claims(self, request):
         user = request.user

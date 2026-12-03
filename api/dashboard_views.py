@@ -24,7 +24,8 @@ from .application_verification import (
     verification_checked_at_subquery,
     verification_missing_requirements,
 )
-from .forms import ApplicationForm, ProfilePictureForm
+from .forms import ApplicationForm, ProfilePictureForm, UserPreferencesForm
+from .grant_preferences import mark_preference_declaration
 from .models import (
     ApplicationProfile,
     ApplicationVerificationRequest,
@@ -50,7 +51,9 @@ def dashboard(request):
     return render(request, "dashboard/profile.html", _profile_context(user))
 
 
-def _profile_context(user, profile_picture_form=None):
+def _profile_context(
+    user, profile_picture_form=None, user_preferences_form=None
+):
     student_profile = getattr(user, "student_profile", None)
     teacher_profile = getattr(user, "teacher_profile", None)
     if not email_info(user.email).is_in_school_domain:
@@ -60,6 +63,8 @@ def _profile_context(user, profile_picture_form=None):
         profile_picture_form = ProfilePictureForm(
             initial={"profile_picture_url": user.profile_picture_url}
         )
+    if user_preferences_form is None:
+        user_preferences_form = UserPreferencesForm(instance=user)
     return {
         "section": "profile",
         "student_profile": student_profile,
@@ -71,6 +76,7 @@ def _profile_context(user, profile_picture_form=None):
         "grant_count": len(_active_grants(user)),
         "application_count": Application.objects.filter(user=user).count(),
         "profile_picture_form": profile_picture_form,
+        "user_preferences_form": user_preferences_form,
     }
 
 
@@ -98,6 +104,26 @@ def profile_picture_update(request):
         request,
         "dashboard/profile.html",
         _profile_context(user, profile_picture_form=form),
+        status=400,
+    )
+
+
+@login_required
+@require_POST
+@ratelimit(key="user", rate="10/m", method="POST", block=True)
+def user_preferences_update(request):
+    form = UserPreferencesForm(request.POST, instance=request.user)
+    if form.is_valid():
+        user = form.save(commit=False)
+        user.save(update_fields=["grant_interaction_default"])
+        mark_preference_declaration(user)
+        messages.success(request, "Az alkalmazás-bejelentkezési beállításaidat mentettük.")
+        return redirect("dashboard")
+
+    return render(
+        request,
+        "dashboard/profile.html",
+        _profile_context(request.user, user_preferences_form=form),
         status=400,
     )
 
@@ -371,7 +397,14 @@ def _active_grants(user):
                 "interaction_mode": (
                     connection.interaction_mode
                     if connection
-                    else UserAppConnection.InteractionMode.CONFIRM
+                    else UserAppConnection.InteractionMode.INHERIT
+                ),
+                "effective_interaction_mode": (
+                    connection.interaction_mode
+                    if connection
+                    and connection.interaction_mode
+                    != UserAppConnection.InteractionMode.INHERIT
+                    else user.grant_interaction_default
                 ),
                 "has_connection": connection is not None,
             }
@@ -415,6 +448,7 @@ def grant_interaction_update(request, pk):
     else:
         connection.interaction_mode = mode
         connection.save(update_fields=["interaction_mode"])
+        mark_preference_declaration(request.user, connection.application)
         messages.success(
             request,
             f"{decide_prefix_a_or_az(connection.application.name, uppercase=True)} „{connection.application.name}” belépési beállítását frissítettük.",

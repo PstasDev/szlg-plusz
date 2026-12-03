@@ -11,6 +11,8 @@ from api import student_profile_views
 from api import user_import_views
 from api.error_views import page_not_found
 from api.web_views import (
+    account_switch,
+    account_switch_start,
     login_page,
     logout_view,
     passkey_delete,
@@ -20,6 +22,8 @@ from api.web_views import (
     passkey_registration_options,
     passkey_registration_verify,
     password_login,
+    remembered_account_logout,
+    remembered_account_remove,
 )
 
 handler404 = page_not_found
@@ -36,6 +40,7 @@ urlpatterns = [
     path("docs/", portal_views.docs, name="docs"),
     path("adatvedelem/", portal_views.privacy, name="privacy"),
     path("aszf/", portal_views.terms_of_service, name="terms"),
+    path("dpia/", portal_views.dpia, name="dpia"),
     path("docs/felhasznalok/", portal_views.docs, {"slug": "felhasznalok"}, name="docs-users"),
     path("docs/adminisztratorok/", portal_views.docs, {"slug": "adminok"}, name="docs-admins"),
     path(
@@ -134,6 +139,10 @@ urlpatterns = [
         name="email-confirmed",
     ),
     path("login/password/", password_login, name="password-login"),
+    path("login/switch/start/", account_switch_start, name="account-switch-start"),
+    path("login/switch/", account_switch, name="account-switch"),
+    path("login/accounts/logout/", remembered_account_logout, name="remembered-account-logout"),
+    path("login/accounts/remove/", remembered_account_remove, name="remembered-account-remove"),
     path("login/passkey/options/", passkey_login_options, name="passkey-login-options"),
     path("login/passkey/verify/", passkey_login_verify, name="passkey-login-verify"),
     path("login/passkey/offer/", passkey_promo, name="passkey-promo"),
@@ -179,6 +188,11 @@ urlpatterns = [
         "account/profile/picture/",
         dashboard_views.profile_picture_update,
         name="profile-picture-update",
+    ),
+    path(
+        "account/profile/preferences/",
+        dashboard_views.user_preferences_update,
+        name="user-preferences-update",
     ),
     path(
         "account/student-profile/complete/",

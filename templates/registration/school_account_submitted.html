@@ -12,5 +12,5 @@
   </div>
   <p class="muted">Ha kérdésed van a jelentkezésről, keresd az SZLG+ kapcsolattartók egyikét:</p>
   {% include "partials/administrator_contacts.html" %}
-  <div class="actions"><a class="btn" href="{% url 'login' %}">Vissza a bejelentkezéshez</a></div>
+  <div class="actions"><a class="btn" href="{% url 'login' %}?next={{ next_url|urlencode }}">Vissza a bejelentkezéshez</a></div>
 {% endblock %}
