@@ -1,4 +1,5 @@
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.html import escape
@@ -63,6 +64,9 @@ def _signature_institutional_line(user, student_profile):
 @require_GET
 def dashboard_email_signature(request):
     user = request.user
+    if not user.has_school_domain_email:
+        raise PermissionDenied
+
     student_profile = getattr(user, "student_profile", None)
     institutional_line = _signature_institutional_line(user, student_profile)
 
@@ -135,10 +139,11 @@ def _verification_badge_svg(is_active):
         background = "#e8f5ed"
         foreground = "#145c36"
         icon = "#22864a"
-        label = "SZLG+ Verified · Aktív tag"
+        label = "SZLG+ Hitelesített · Aktív tag"
         mark = (
-            '<path d="m12.2 17.4-3.1-3.1 1.6-1.6 1.5 1.5 3.8-4 1.6 1.5z" '
-            'fill="#ffffff"/>'
+            '<path d="M12.5 17 15.6 20.1 21.5 13.7" fill="none" '
+            'stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" '
+            'stroke-linejoin="round"/>'
         )
     else:
         background = "#eef0f2"
@@ -146,7 +151,7 @@ def _verification_badge_svg(is_active):
         icon = "#697680"
         label = "SZLG+ · Inaktív profil"
         mark = (
-            '<path d="M10.8 9.2h2.4v5.5h-2.4zm0 7h2.4v2h-2.4z" '
+            '<path d="M16 11.5h2v6h-2zm0 8h2v2h-2z" '
             'fill="#ffffff"/>'
         )
 

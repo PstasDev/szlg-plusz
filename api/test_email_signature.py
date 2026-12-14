@@ -33,6 +33,19 @@ class EmailSignatureTests(TestCase):
             fetch_redirect_response=False,
         )
 
+    def test_non_school_users_do_not_see_or_access_signature(self):
+        outsider = CustomUser.objects.create_user(
+            email="outsider@outside.org",
+            password="test-password-123!",
+        )
+        self.client.force_login(outsider)
+
+        dashboard = self.client.get(reverse("dashboard"))
+        signature = self.client.get(reverse("email-signature"))
+
+        self.assertNotContains(dashboard, 'href="/dashboard/email-signature/"')
+        self.assertEqual(signature.status_code, 403)
+
     def test_dashboard_renders_live_signature_controls(self):
         group = ManualGroup.objects.create(
             name="FTV Stábvezető", slug="ftv-stabvezeto", is_public=True
@@ -113,7 +126,7 @@ class EmailSignatureTests(TestCase):
         self.assertEqual(
             active_response["Content-Type"].split(";")[0], "image/svg+xml"
         )
-        self.assertContains(active_response, "SZLG+ Verified · Aktív tag")
+        self.assertContains(active_response, "SZLG+ Hitelesített · Aktív tag")
 
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])

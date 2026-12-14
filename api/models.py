@@ -305,6 +305,11 @@ class CustomUser(AbstractUser):
     objects = CustomUserManager()
 
     @property
+    def has_school_domain_email(self) -> bool:
+        """Whether this account's email belongs to the configured school domain."""
+        return email_info(self.email).is_in_school_domain
+
+    @property
     def is_allowed_to_have_profile_picture(self) -> bool:
         """Whether this user may replace their generated avatar with a URL."""
         return self.is_superuser or self.profile_picture_allowed

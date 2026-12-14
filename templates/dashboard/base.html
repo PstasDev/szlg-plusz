@@ -78,7 +78,7 @@
   <div class="layout">
     <nav class="sidenav" aria-label="Főmenü">
       <a href="{% url 'dashboard' %}"{% if section == "profile" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="user" %}Profil</a>
-      <a href="{% url 'email-signature' %}"{% if section == "email-signature" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="signature" %}E-mail aláírás</a>
+      {% if request.user.has_school_domain_email %}<a href="{% url 'email-signature' %}"{% if section == "email-signature" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="signature" %}E-mail aláírás</a>{% endif %}
       <a href="{% url 'security' %}"{% if section == "security" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="lock" %}Biztonság</a>
       <a href="{% url 'applications' %}"{% if section == "applications" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="grid" %}Alkalmazásaim</a>
       <a href="{% url 'grants' %}"{% if section == "grants" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="link" %}Engedélyek</a>
