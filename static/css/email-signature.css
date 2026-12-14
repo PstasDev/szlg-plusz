@@ -66,11 +66,13 @@
   opacity: .7;
 }
 
-.signature-custom-title {
+.signature-custom-title,
+.signature-custom-closing {
   margin-top: .7rem;
 }
 
-.signature-custom-title[hidden] {
+.signature-custom-title[hidden],
+.signature-custom-closing[hidden] {
   display: none;
 }
 

@@ -41,6 +41,24 @@
         {% endif %}
 
         <div class="fld">
+          <label for="signature-closing-select">Elköszönés</label>
+          <select id="signature-closing-select">
+            <option value="Üdvözlettel," selected>Üdvözlettel,</option>
+            <option value="Köszönettel,">Köszönettel,</option>
+            <option value="Tisztelettel,">Tisztelettel,</option>
+            <option value="Köszönettel és üdvözlettel,">Köszönettel és üdvözlettel,</option>
+            <option value="Szeretettel,">Szeretettel,</option>
+            <option value="__custom__">Egyéni elköszönés megadása</option>
+            <option value="">Ne jelenjen meg elköszönés</option>
+          </select>
+          <div class="fld signature-custom-closing" id="signature-custom-closing" hidden>
+            <label for="signature-closing-input">Saját elköszönés</label>
+            <input id="signature-closing-input" type="text" maxlength="100" placeholder="Például: Köszönettel és üdvözlettel,">
+          </div>
+          <p class="hint">Az elköszönés a név előtt jelenik meg; válassz egy formulát, vagy írj be sajátot.</p>
+        </div>
+
+        <div class="fld">
           <label for="signature-role-select">Plusz szerepkör / beosztás (opcionális)</label>
           <select id="signature-role-select">
             <option value="" selected>Ne jelenjen meg plusz beosztás</option>
@@ -132,6 +150,9 @@
       const roleSelect = document.getElementById("signature-role-select");
       const roleInput = document.getElementById("signature-role-input");
       const customTitle = document.getElementById("signature-custom-title");
+      const closingSelect = document.getElementById("signature-closing-select");
+      const closingInput = document.getElementById("signature-closing-input");
+      const customClosing = document.getElementById("signature-custom-closing");
       const themeSelect = document.getElementById("signature-theme");
       const showPhone = document.getElementById("signature-show-phone");
       const showSchool = document.getElementById("signature-show-school");
@@ -163,11 +184,23 @@
         return roleSelect.value.trim();
       }
 
+      function selectedClosing() {
+        if (closingSelect.value === "__custom__") return closingInput.value.trim();
+        return closingSelect.value.trim();
+      }
+
       function buildSignature() {
         const colors = themes[themeSelect.value] || themes.light;
         const fullName = escapeHtml(profile.full_name || profile.email);
         const extraTitle = selectedExtraTitle();
+        const closing = selectedClosing();
         const rows = [];
+
+        if (closing) {
+          rows.push(
+            `<tr><td style="padding:0 0 10px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:19px;color:${colors.muted};">${escapeHtml(closing)}</td></tr>`
+          );
+        }
 
         rows.push(
           `<tr><td style="padding:0 0 3px;font-family:Arial,Helvetica,sans-serif;font-size:20px;line-height:25px;font-weight:700;color:${colors.name};">${fullName}</td></tr>`
@@ -227,7 +260,9 @@
           "</tr></tbody></table>"
         ].join("");
 
-        const plainLines = [profile.full_name || profile.email];
+        const plainLines = [];
+        if (closing) plainLines.push(closing);
+        plainLines.push(profile.full_name || profile.email);
         if (profile.institutional_line) plainLines.push(profile.institutional_line);
         if (extraTitle) plainLines.push(extraTitle);
         plainLines.push(profile.email || "");
@@ -240,6 +275,7 @@
 
       function updatePreview() {
         customTitle.hidden = roleSelect.value !== "__custom__";
+        customClosing.hidden = closingSelect.value !== "__custom__";
         preview.innerHTML = buildSignature().html;
       }
 
