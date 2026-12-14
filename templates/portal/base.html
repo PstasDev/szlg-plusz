@@ -26,6 +26,8 @@
       }
     };
   </script>
+  <link rel="stylesheet" href="{% static 'vendor/cookieconsent/3.3.0/cookieconsent.css' %}">
+  <link rel="stylesheet" href="{% static 'css/szlg-consent.css' %}">
   {% block extra_head %}{% endblock %}
 </head>
 <body class="flex min-h-screen flex-col bg-paper font-sans text-ink antialiased">
@@ -96,6 +98,8 @@
           <a class="hover:text-forest hover:underline" href="{% url 'docs' %}">Dokumentáció</a>
           <a class="hover:text-forest hover:underline" href="{% url 'privacy' %}">Adatvédelmi irányelvek</a>
           <a class="hover:text-forest hover:underline" href="{% url 'terms' %}">Általános Szerződési Feltételek</a>
+          <a class="hover:text-forest hover:underline" href="{% url 'dpia' %}">Adatvédelmi hatásvizsgálat (DPIA)</a>
+          <button type="button" class="szlg-cookie-settings hover:text-forest hover:underline" data-szlg-cookie-settings hidden>Süti-beállítások</button>
         </nav>
       </div>
 
@@ -110,6 +114,9 @@
     </div>
   </footer>
 
+  <script defer src="{% static 'vendor/cookieconsent/3.3.0/cookieconsent.umd.js' %}"></script>
+  <script defer src="{% static 'js/sso-cookie-consent-config.js' %}"></script>
+  <script defer src="{% static 'js/szlg-consent.js' %}"></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

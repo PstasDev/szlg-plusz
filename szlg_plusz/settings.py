@@ -51,6 +51,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "api.cookie_consent.CookieConsentCleanupMiddleware",
 ]
 
 ROOT_URLCONF = "szlg_plusz.urls"

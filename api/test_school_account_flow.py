@@ -30,7 +30,7 @@ class SchoolAccountFlowTests(TestCase):
         cache.clear()
         config = GlobalConfig.get_solo()
         config.school_domain = "@example.org"
-        config.promote_passkey = False
+        config.passkey_prompt_frequency = GlobalConfig.LoginPromptFrequency.NEVER
         config.save()
         config.administrator_contacts.clear()
         self.admin = CustomUser.objects.create_user(

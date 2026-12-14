@@ -29,8 +29,16 @@
       },
       body: JSON.stringify(body),
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "A kérés nem sikerült.");
+    const result = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(
+        (typeof result?.error === "string" && result.error) ||
+          "A kérés nem sikerült. Frissítsd az oldalt, majd próbáld újra.",
+      );
+    }
+    if (!result || typeof result !== "object" || Array.isArray(result)) {
+      throw new Error("A szerver érvénytelen választ küldött.");
+    }
     return result;
   };
 
@@ -136,7 +144,12 @@
         const result = await post("/login/passkey/verify/", {
           challenge_id: challengeId,
           credential: serializeCredential(credential),
-          next: new URLSearchParams(window.location.search).get("next") || "",
+          next:
+            loginButton.dataset.nextUrl ||
+            new URLSearchParams(window.location.search).get("next") ||
+            "",
+          add_account:
+            document.getElementById("passkey-add-account")?.value === "1",
         });
         window.location.assign(result.redirect);
       } catch (error) {

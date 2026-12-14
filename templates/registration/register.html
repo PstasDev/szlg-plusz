@@ -9,6 +9,7 @@
   {% if form.non_field_errors %}<div class="error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
   <form method="post" action="{% url 'register' %}">
     {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url }}">
     <div style="display:none" aria-hidden="true">
       <label for="id_website">Website</label>
       <input id="id_website" name="website" type="text" tabindex="-1" autocomplete="off">
@@ -32,7 +33,7 @@
     {% if form.privacy_consent.errors %}<div class="field-errors" role="alert">{{ form.privacy_consent.errors }}</div>{% endif %}
 
     <div class="actions">
-      <a class="btn text" href="{% url 'login' %}">Már van fiókom</a>
+      <a class="btn text" href="{% url 'login' %}?next={{ next_url|urlencode }}">Már van fiókom</a>
       <button class="btn" type="submit">Regisztráció</button>
     </div>
   </form>

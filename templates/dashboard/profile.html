@@ -20,6 +20,18 @@
     <a class="stat" href="{% url 'security' %}"><b>{% if has_password %}Beállítva{% else %}Nincs{% endif %}</b><span>jelszó</span></a>
   </div>
 
+  <section class="panel">
+    <h2>Alkalmazás-bejelentkezések</h2>
+    <p class="muted">Ez az alapbeállítás érvényes azokra az alkalmazásokra, amelyeknél az Engedélyek oldalon a felhasználói beállítás követését választottad.</p>
+    <form method="post" action="{% url 'user-preferences-update' %}">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" with form=user_preferences_form %}
+      <div class="form-actions">
+        <button type="submit" class="btn">Beállítás mentése</button>
+      </div>
+    </form>
+  </section>
+
   <section class="panel profile-picture-panel">
     <img
       class="profile-picture-preview"

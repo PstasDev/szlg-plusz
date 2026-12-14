@@ -197,9 +197,9 @@ Example group claims:
 ```
 
 The access token is opaque and is for resource access; the signed JWT is the ID
-token. Access and ID tokens currently expire after one hour. Follow the
-discovery metadata and your OIDC library's token handling rather than assuming
-that the access token is a JWT.
+token. Their default lifetime is one hour, and an SZLG+ administrator can
+configure each lifetime separately. Follow the token's expiry and your OIDC
+library's token handling rather than assuming that the access token is a JWT.
 
 ## 5. Django server-side integration (Authlib)
 

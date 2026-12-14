@@ -99,22 +99,57 @@
     {% if not authorization_application %}<p class="auth-prompt">Válasszon egy fiókot a folytatáshoz</p>{% endif %}
     <div class="account-list google-account-list" role="group" aria-label="Fiókválasztó">
       {% for account in remembered_accounts %}
-        <a class="account-choice" href="{% url 'login' %}?account={{ account.pk }}&amp;next={{ next_url|urlencode }}">
-          {% include "partials/user_avatar.html" with avatar_user=account %}
-          <span><strong>{{ account.get_full_name|default:account.email }}</strong><small>{{ account.email }}</small></span>
-          <span class="account-chevron" aria-hidden="true">›</span>
-        </a>
+        <div class="account-choice-row">
+          <form class="account-choice-form" method="post" action="{% url 'account-switch' %}">
+            {% csrf_token %}
+            <input type="hidden" name="account_id" value="{{ account.user.pk }}">
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <button class="account-choice" type="submit">
+              {% include "partials/user_avatar.html" with avatar_user=account.user %}
+              <span>
+                <strong>{{ account.user.get_full_name|default:account.user.email }}</strong>
+                <small>{{ account.user.email }}</small>
+                <small class="account-status{% if not account.is_logged_in %} account-status-logged-out{% endif %}">
+                  {% if account.is_current %}Ezt a fiókot használod{% elif account.is_logged_in %}Bejelentkezve{% else %}<i>Kijelentkezve</i>{% endif %}
+                </small>
+              </span>
+              <span class="account-chevron" aria-hidden="true">›</span>
+            </button>
+          </form>
+          <details class="account-management">
+            <summary class="account-management-trigger" aria-label="Fiók kezelése: {{ account.user.email }}">⋮</summary>
+            <div class="account-management-panel">
+              <form method="post" action="{% url 'remembered-account-logout' %}">
+                {% csrf_token %}
+                <input type="hidden" name="account_id" value="{{ account.user.pk }}">
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <button class="account-management-action" type="submit">Kijelentkezés ezen az eszközön</button>
+              </form>
+              <form method="post" action="{% url 'remembered-account-remove' %}">
+                {% csrf_token %}
+                <input type="hidden" name="account_id" value="{{ account.user.pk }}">
+                <input type="hidden" name="next" value="{{ next_url }}">
+                <button class="account-management-action" type="submit">Eltávolítás a memóriából</button>
+              </form>
+            </div>
+          </details>
+        </div>
       {% endfor %}
-      <a class="account-choice account-add" href="{% url 'login' %}?add_account=1&amp;next={{ next_url|urlencode }}">
-        {% include "partials/icon.html" with name="user" %}
-        <strong>Másik fiók használata</strong>
-      </a>
+      <form class="account-choice-form account-choice-add-form" method="post" action="{% url 'account-switch-start' %}">
+        {% csrf_token %}
+        <input type="hidden" name="add_account" value="1">
+        <input type="hidden" name="next" value="{{ next_url }}">
+        <button class="account-choice account-add" type="submit">
+          {% include "partials/icon.html" with name="user" %}
+          <strong>Másik fiók hozzáadása</strong>
+        </button>
+      </form>
     </div>
-    <div class="auth-form-links"><a href="{% url 'school-account-setup' %}">Iskolai fiókom van és még nincs jelszavam</a></div>
+    <div class="auth-form-links"><a href="{% url 'school-account-setup' %}?next={{ next_url|urlencode }}">Iskolai fiókom van és még nincs jelszavam</a></div>
   {% else %}
     {% if password_step %}
       {% if not selected_account %}
-        <p><a class="btn text auth-back-link" href="{% url 'login' %}?next={{ next_url|urlencode }}{% if add_account %}&amp;add_account=1{% endif %}">E-mail-cím módosítása</a></p>
+        <p><a class="btn text auth-back-link" href="{% url 'login' %}?next={{ next_url|urlencode }}{% if add_account %}&amp;add_account=1{% elif switch_mode %}&amp;switch=1{% endif %}">E-mail-cím módosítása</a></p>
       {% endif %}
       <p class="auth-prompt">Add meg a jelszavad a folytatáshoz</p>
       <form class="auth-form" method="post" action="{% url 'password-login' %}">
@@ -138,11 +173,11 @@
           <span>Jelszó megjelenítése</span>
         </label>
         <div class="auth-form-links">
-          <a href="{% url 'password-reset' %}">Elfelejtett jelszó?</a>
-          <br><a href="{% url 'school-account-setup' %}">Iskolai fiókom van és még nincs jelszavam</a>
+          <a href="{% url 'password-reset' %}?next={{ next_url|urlencode }}">Elfelejtett jelszó?</a>
+          <br><a href="{% url 'school-account-setup' %}?next={{ next_url|urlencode }}">Iskolai fiókom van és még nincs jelszavam</a>
         </div>
         <div class="actions">
-          <a class="btn text" href="{% url 'login' %}?next={{ next_url|urlencode }}">Fiókváltás</a>
+          <a class="btn text" href="{% url 'login' %}?switch=1&amp;next={{ next_url|urlencode }}">Fiókváltás</a>
           <button class="btn" type="submit">Tovább</button>
         </div>
       </form>
@@ -157,12 +192,12 @@
           <label for="email">E-mail-cím</label>
         </div>
         <div class="auth-form-links">
-          <a href="{% url 'password-reset' %}">Elfelejtett jelszó?</a>
-          <br><a href="{% url 'school-account-setup' %}">Iskolai fiókom van és még nincs jelszavam</a>
+          <a href="{% url 'password-reset' %}?next={{ next_url|urlencode }}">Elfelejtett jelszó?</a>
+          <br><a href="{% url 'school-account-setup' %}?next={{ next_url|urlencode }}">Iskolai fiókom van és még nincs jelszavam</a>
         </div>
         <p class="auth-note">Nem a saját eszközödet használod? A bejelentkezéshez nyiss privát ablakot.</p>
         <div class="actions">
-          <a class="btn text" href="{% url 'register' %}">Fiók létrehozása</a>
+          <a class="btn text" href="{% url 'register' %}?next={{ next_url|urlencode }}">Fiók létrehozása</a>
           <button class="btn" type="submit">Tovább</button>
         </div>
       </form>
@@ -170,7 +205,8 @@
 
   {% if not show_account_chooser %}
       <div class="or">vagy</div>
-      <button class="btn outline block auth-passkey" id="passkey-login" type="button">
+      <input id="passkey-add-account" type="hidden" value="{% if add_account %}1{% else %}0{% endif %}">
+      <button class="btn outline block auth-passkey" id="passkey-login" data-next-url="{{ next_url }}" type="button">
         {% include "partials/icon.html" with name="fingerprint" %}
         Bejelentkezés jelkulccsal
       </button>

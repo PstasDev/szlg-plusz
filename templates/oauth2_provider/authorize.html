@@ -108,6 +108,13 @@
       <input type="hidden" name="code_challenge_method" value="{% if code_challenge_method %}{{ code_challenge_method }}{% elif 'code_challenge_method' in request.GET %}{{ request.GET.code_challenge_method }}{% endif %}">
       <input type="hidden" name="claims" value="{% if claims %}{{ claims }}{% elif 'claims' in request.GET %}{{ request.GET.claims }}{% endif %}">
       <input type="hidden" name="resource" value="{% if resource %}{{ resource }}{% elif 'resource' in request.GET %}{{ request.GET.resource }}{% endif %}">
+      <p class="note grant-auto-choice">
+        <label>
+          <input type="checkbox" name="grant_auto_login" value="1" {% if auto_login_selected %}checked{% endif %}>
+          Legközelebb automatikusan lépjek be ebbe az alkalmazásba.
+        </label>
+        <span class="muted">Ha nincs bejelölve, az alkalmazás korábbi beállítása vagy a felhasználói alapbeállításod marad érvényben. Apponként az Engedélyek oldalon módosíthatod.</span>
+      </p>
       {{ form.allow.errors }}
       <div class="actions oauth-actions">
         <button class="btn outline" type="submit" name="allow" value="false">Mégse</button>

@@ -24,6 +24,12 @@ from oauth2_provider.settings import oauth2_settings
 from oauth2_provider.views import AuthorizationView
 
 from api.application_verification import application_verification_checked_at
+from api.grant_preferences import (
+    effective_interaction_mode,
+    preference_declaration_is_due,
+    record_authorization,
+    set_connection_interaction_mode,
+)
 from api.models import ApplicationProfile, UserAppConnection
 from api.scopes import describe_scopes
 
@@ -71,6 +77,13 @@ class SZLGAuthorizationView(AuthorizationView):
         if not context.get("scopes"):
             context["scopes"] = data.get("scope", "").split()
         context["scope_items"] = describe_scopes(context["scopes"])
+        if "auto_login_selected" not in context:
+            context["auto_login_selected"] = (
+                self.request.POST.get("grant_auto_login") in ("on", "1", "true")
+                if self.request.method == "POST"
+                else self.request.user.grant_interaction_default
+                == UserAppConnection.InteractionMode.AUTOMATIC
+            )
         application = context.get("application")
         if application is not None:
             try:
@@ -106,6 +119,16 @@ class SZLGAuthorizationView(AuthorizationView):
             context["claims"] = json.dumps(credentials["claims"])
         if resource_values:
             context["resource"] = " ".join(resource_values)
+
+        connection = UserAppConnection.objects.filter(
+            user=self.request.user,
+            application=application,
+        ).first()
+        context["auto_login_selected"] = (
+            connection is not None
+            and connection.interaction_mode
+            == UserAppConnection.InteractionMode.AUTOMATIC
+        )
 
         self.oauth2_data = context
         form = self.get_form(self.get_form_class())
@@ -210,6 +233,7 @@ class SZLGAuthorizationView(AuthorizationView):
         UserAppConnection.objects.filter(
             user=self.request.user, application=application
         ).update(last_used_at=timezone.now())
+        record_authorization(self.request.user, application)
         return self.redirect(uri, application)
 
     def _prompt_error(self, application, credentials, error):
@@ -288,7 +312,14 @@ class SZLGAuthorizationView(AuthorizationView):
         consent_covers_request = connection is not None and set(scopes).issubset(approved_scopes)
 
         if consent_covers_request:
-            if connection.interaction_mode == UserAppConnection.InteractionMode.AUTOMATIC:
+            mode = effective_interaction_mode(request.user, connection)
+            declaration_due = preference_declaration_is_due(
+                request.user, application
+            )
+            if (
+                mode == UserAppConnection.InteractionMode.AUTOMATIC
+                and not declaration_due
+            ):
                 return self._approved_response(
                     application,
                     scopes,
@@ -308,6 +339,11 @@ class SZLGAuthorizationView(AuthorizationView):
                         connection, form.initial
                     ),
                     "next_url": request.get_full_path(),
+                    "show_interaction_preference": declaration_due,
+                    "auto_login_selected": (
+                        connection.interaction_mode
+                        == UserAppConnection.InteractionMode.AUTOMATIC
+                    ),
                 }
             )
             return self._render_with_template(
@@ -336,9 +372,10 @@ class SZLGAuthorizationView(AuthorizationView):
         connection = UserAppConnection.objects.filter(
             user=self.request.user, application=application
         ).first()
-        if form.cleaned_data.get("allow") and self.request.POST.get("interaction_ticket"):
+        interaction_ticket = self.request.POST.get("interaction_ticket")
+        if form.cleaned_data.get("allow") and interaction_ticket:
             if not self._ticket_is_valid(
-                self.request.POST.get("interaction_ticket"), connection, form
+                interaction_ticket, connection, form
             ):
                 return HttpResponseBadRequest("Érvénytelen vagy lejárt megerősítési kérés.")
 
@@ -353,14 +390,32 @@ class SZLGAuthorizationView(AuthorizationView):
                 application=application,
                 defaults={"scopes": sorted(requested_scopes)},
             )
+            declaration_made = not interaction_ticket
+            if interaction_ticket:
+                declaration_made = preference_declaration_is_due(
+                    self.request.user, application
+                )
+            if declaration_made:
+                set_connection_interaction_mode(
+                    connection,
+                    automatic=(
+                        self.request.POST.get("grant_auto_login")
+                        in ("on", "1", "true")
+                    ),
+                )
             if not created:
                 prior_scopes = (
                     connection.scopes if isinstance(connection.scopes, list) else []
                 )
                 connection.scopes = sorted(set(prior_scopes) | requested_scopes)
-                connection.save(update_fields=["scopes"])
+            connection.save(update_fields=["scopes", "interaction_mode"])
             UserAppConnection.objects.filter(pk=connection.pk).update(
                 last_used_at=timezone.now()
+            )
+            record_authorization(
+                self.request.user,
+                application,
+                declaration_made=declaration_made,
             )
         return response
 

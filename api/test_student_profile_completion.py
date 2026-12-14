@@ -18,7 +18,7 @@ class StudentProfileCompletionTests(TestCase):
     def setUp(self):
         config = GlobalConfig.get_solo()
         config.school_domain = "@example.org"
-        config.promote_passkey = False
+        config.passkey_prompt_frequency = GlobalConfig.LoginPromptFrequency.NEVER
         config.save()
         self.user = CustomUser.objects.create_user(
             email="anna.minta.23a@example.org",
@@ -126,6 +126,25 @@ class StudentProfileCompletionTests(TestCase):
             {"email": self.user.email, "password": self.PASSWORD},
         )
         self.assertEqual(login["Location"], f"{self.url}?next=%2Fdashboard%2F")
+
+    def test_recommended_frequency_does_not_repeat_after_skip_on_the_next_login(self):
+        first_login = self.client.post(
+            "/login/password/",
+            {"email": self.user.email, "password": self.PASSWORD},
+        )
+        self.assertEqual(first_login["Location"], f"{self.url}?next=%2Fdashboard%2F")
+        self.client.post(
+            self.url,
+            {"next": "/dashboard/", "action": "skip"},
+        )
+        self.client.post("/logout/")
+
+        next_login = self.client.post(
+            "/login/password/",
+            {"email": self.user.email, "password": self.PASSWORD},
+        )
+
+        self.assertEqual(next_login["Location"], "/dashboard/")
 
     def test_prompt_only_shows_fields_that_are_missing_and_is_not_shown_for_nonstudents(self):
         StudentProfile.objects.create(user=self.user, om_id="7000012345")

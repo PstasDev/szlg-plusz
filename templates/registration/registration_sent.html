@@ -16,8 +16,8 @@
   {% endif %}
   <p class="muted">A levélben található hivatkozás 3 napig érvényes. Ha nem találod, ellenőrizd a levélszemét mappát is.</p>
   <div class="actions">
-    <a class="btn outline" href="{% url 'email-confirm-resend' %}">Megerősítő levél újraküldése</a>
-    <a class="btn" href="{% url 'login' %}">Bejelentkezés</a>
+    <a class="btn outline" href="{% url 'email-confirm-resend' %}?next={{ next_url|urlencode }}">Megerősítő levél újraküldése</a>
+    <a class="btn" href="{% url 'login' %}?next={{ next_url|urlencode }}">Bejelentkezés</a>
   </div>
   <p class="muted privacy-link"><a href="{% url 'privacy' %}">Adatkezelési Tájékoztató</a></p>
 {% endblock %}

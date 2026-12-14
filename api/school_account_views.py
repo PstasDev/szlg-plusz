@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
+from .auth_continuation import get_auth_continuation, resolve_auth_continuation
 from .email_utils import send_html_email
 from .forms import (
     ManualReviewForm,
@@ -59,6 +60,7 @@ def _status_page(request, user, status):
         {
             "email": user.email,
             "review_status": status,
+            "next_url": get_auth_continuation(request) or "",
             **privacy_context(),
         },
     )
@@ -207,6 +209,10 @@ def _school_email_rate_limit_key(_group, request):
 @ratelimit(key="ip", rate="10/h", method="POST", block=True)
 @ratelimit(key=_school_email_rate_limit_key, rate="3/h", method="POST", block=True)
 def school_account_setup(request):
+    supplied_next = (
+        request.GET.get("next") if request.method == "GET" else request.POST.get("next")
+    )
+    next_url = resolve_auth_continuation(request, supplied_next) or ""
     if request.user.is_authenticated:
         return redirect("dashboard")
 
@@ -270,7 +276,7 @@ def school_account_setup(request):
     return render(
         request,
         "registration/school_account_setup.html",
-        {"form": form, **privacy_context()},
+        {"form": form, "next_url": next_url, **privacy_context()},
     )
 
 
@@ -310,6 +316,10 @@ def _session_otp_challenge(request):
 @require_http_methods(["GET", "POST"])
 @ratelimit(key="ip", rate="20/h", method="POST", block=True)
 def school_account_otp(request):
+    supplied_next = (
+        request.GET.get("next") if request.method == "GET" else request.POST.get("next")
+    )
+    next_url = resolve_auth_continuation(request, supplied_next) or ""
     if request.user.is_authenticated:
         return redirect("dashboard")
     challenge = _session_otp_challenge(request)
@@ -368,13 +378,22 @@ def school_account_otp(request):
     return render(
         request,
         "registration/school_account_otp.html",
-        {"form": form, "email": challenge.user.email, **privacy_context()},
+        {
+            "form": form,
+            "email": challenge.user.email,
+            "next_url": next_url,
+            **privacy_context(),
+        },
     )
 
 
 @require_http_methods(["GET", "POST"])
 @ratelimit(key="ip", rate="10/h", method="POST", block=True)
 def school_account_password(request):
+    supplied_next = (
+        request.GET.get("next") if request.method == "GET" else request.POST.get("next")
+    )
+    next_url = resolve_auth_continuation(request, supplied_next) or ""
     if request.user.is_authenticated:
         return redirect("dashboard")
     challenge = _session_otp_challenge(request)
@@ -418,7 +437,7 @@ def school_account_password(request):
     return render(
         request,
         "registration/school_account_password.html",
-        {"form": form, **privacy_context()},
+        {"form": form, "next_url": next_url, **privacy_context()},
     )
 
 
@@ -454,6 +473,7 @@ def _render_school_account_registration(request, form, email, registration_kind,
             "school_email": email,
             "registration_kind": registration_kind,
             "class_display": class_display,
+            "next_url": get_auth_continuation(request) or "",
             **privacy_context(),
         },
     )
@@ -462,6 +482,10 @@ def _render_school_account_registration(request, form, email, registration_kind,
 @require_http_methods(["GET", "POST"])
 @ratelimit(key="ip", rate="10/h", method="POST", block=True)
 def school_account_register(request):
+    supplied_next = (
+        request.GET.get("next") if request.method == "GET" else request.POST.get("next")
+    )
+    resolve_auth_continuation(request, supplied_next)
     if request.user.is_authenticated:
         return redirect("dashboard")
     registration_state = _registration_state(request)
@@ -545,7 +569,11 @@ def school_account_submitted(request):
     return render(
         request,
         "registration/school_account_submitted.html",
-        {"email": email, **privacy_context()},
+        {
+            "email": email,
+            "next_url": get_auth_continuation(request) or "",
+            **privacy_context(),
+        },
     )
 
 

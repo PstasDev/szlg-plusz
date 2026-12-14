@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
+from .auth_continuation import get_auth_continuation, resolve_auth_continuation
 from .email_utils import send_html_email
 from .forms import RegistrationForm
 from .models import BotRegistrationAttempt, CustomUser, email_info
@@ -93,6 +94,10 @@ def _user_from_confirmation_token(token: str):
 @ratelimit(key="ip", rate="10/h", method="POST", block=True)
 @ratelimit(key="post:email", rate="3/h", method="POST", block=True)
 def register(request):
+    supplied_next = (
+        request.GET.get("next") if request.method == "GET" else request.POST.get("next")
+    )
+    next_url = resolve_auth_continuation(request, supplied_next) or ""
     if request.user.is_authenticated:
         return redirect("dashboard")
 
@@ -112,6 +117,7 @@ def register(request):
             {
                 "email": request.POST.get("email", "").strip()[:254],
                 "email_sent": True,
+                "next_url": next_url,
                 **privacy_context(),
             },
         )
@@ -144,6 +150,7 @@ def register(request):
                 {
                     "email": user.email,
                     "email_sent": email_sent,
+                    "next_url": next_url,
                     **privacy_context(),
                 },
             )
@@ -158,6 +165,7 @@ def register(request):
         {
             "form": form,
             "school_domain_attempted": form.school_domain_attempted,
+            "next_url": next_url,
             **privacy_context(),
         },
     )
@@ -184,6 +192,10 @@ def email_confirmation(request, token: str):
 @ratelimit(key="ip", rate="10/h", method="POST", block=True)
 @ratelimit(key="post:email", rate="3/h", method="POST", block=True)
 def resend_confirmation(request):
+    supplied_next = (
+        request.GET.get("next") if request.method == "GET" else request.POST.get("next")
+    )
+    next_url = resolve_auth_continuation(request, supplied_next) or ""
     email = ""
     if request.method == "POST":
         email = request.POST.get("email", "").strip().lower()
@@ -203,6 +215,7 @@ def resend_confirmation(request):
                 "email": email,
                 "email_sent": None,
                 "generic_resend_message": EMAIL_CONFIRMATION_PENDING_MESSAGE,
+                "next_url": next_url,
                 **privacy_context(),
             },
         )
@@ -210,10 +223,14 @@ def resend_confirmation(request):
     return render(
         request,
         "registration/resend_confirmation.html",
-        {"email": email, **privacy_context()},
+        {"email": email, "next_url": next_url, **privacy_context()},
     )
 
 
 @require_http_methods(["GET"])
 def email_confirmation_complete(request):
-    return render(request, "registration/email_confirmation_complete.html")
+    return render(
+        request,
+        "registration/email_confirmation_complete.html",
+        {"next_url": get_auth_continuation(request) or ""},
+    )

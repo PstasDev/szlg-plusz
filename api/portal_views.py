@@ -5,6 +5,7 @@ from django.views.decorators.http import require_GET
 from oauth2_provider.models import Application
 
 from .application_verification import verification_checked_at_subquery
+from .models import ApplicationProfile
 from .privacy import privacy_context
 
 
@@ -18,7 +19,7 @@ DOCS = {
                 "title": "Belépés és fiókváltás",
                 "paragraphs": [
                     "Jelentkezz be az iskolai fiókod e-mail-címével. Használhatsz jelszót, vagy – ha korábban beállítottad – jelkulcsot. A jelkulcs lehet az eszközödön tárolt ujjlenyomat, arcfelismerés vagy biztonsági kulcs.",
-                    "Ha több fiókot használsz ugyanazon az eszközön, a bejelentkezési oldalon választhatsz a megjegyzett fiókok közül, vagy a „Másik fiók használata” lehetőséggel új fiókkal léphetsz be. Elfelejtett jelszó esetén használd a bejelentkezési oldalon található jelszó-visszaállítást.",
+                    "Ha több fiókot használsz ugyanazon az eszközön, a bejelentkezési oldalon választhatsz a megjegyzett fiókok közül, vagy a „Másik fiók hozzáadása” lehetőséggel új fiókot adhatsz ehhez az eszközhöz. A jelenlegi bejelentkezésed megmarad; a hozzáadás után a fiókváltóban válaszd ki, melyik fiókkal folytatod. Elfelejtett jelszó esetén használd a bejelentkezési oldalon található jelszó-visszaállítást.",
                 ],
                 "bullets": [
                     "Jelkulcsot a Dashboard profilmenüjének Biztonság oldalán regisztrálhatsz, adhatsz neki nevet, vagy törölheted.",
@@ -49,8 +50,8 @@ DOCS = {
                     "A Dashboard profilmenüjének Alkalmazásengedélyek oldalán megtekintheted és visszavonhatod a korábbi engedélyeket. Visszavonás után az alkalmazás új SZLG+ hozzáférést már nem kap, de ez nem jelentkeztet ki automatikusan az alkalmazásból, és nem törli az ott már tárolt adatokat. Ezek ügyében magával az alkalmazás üzemeltetőjével vedd fel a kapcsolatot.",
                 ],
                 "bullets": [
-                    "Az „Automatikus átirányítás” a korábban jóváhagyott alkalmazásnál kihagyja a fiókválasztó megerősítő oldalt.",
-                    "A „Megerősítés és fiókváltás” minden új belépés előtt megerősítést és fiókválasztási lehetőséget ad.",
+                    "Az alkalmazásoknál alapbeállításként választhatsz automatikus átirányítást vagy belépés előtti megerősítést; ezt az Engedélyek oldalon apponként felülírhatod.",
+                    "Az automatikus belépés a már jóváhagyott adatokat használja. Az alkalmazás csak új jogosultság vagy korábban nem engedélyezett adat kérésekor jelenít meg új engedélykérést.",
                     "Az SZLG+ jelszavadat soha ne add meg egy csatlakozó alkalmazásnak.",
                 ],
             },
@@ -120,7 +121,7 @@ DOCS = {
             {
                 "title": "Globális adminbeállítások",
                 "paragraphs": [
-                    "A Globális beállítások egyetlen rekordja szabályozza a jelszavas belépés utáni jelkulcs-ajánlatot, az iskolai e-mail-domain konfigurációját és az alkalmazásokra is kiterjedő hivatalos SZLG+ ÁSZF URL-jét. Az SZLG+ ÁSZF-re csak beállított dokumentum esetén hivatkozhat fejlesztő. A címtár normál felhasználói keresése és a csoporttag-választó az iskolai domaint használja; staff/admin keresésnél nincs domainkorlátozás. A csoportos postafiók besorolása explicit adminisztrátori jelölés, nem pusztán e-mail-cím formátumából következik.",
+                    "A Globális beállítások egyetlen rekordja szabályozza a hiányzó diákadatok bekérésének és a jelkulcs-ajánlatnak a gyakoriságát, az automatikus alkalmazás-belépési nyilatkozat ismétlését, az iskolai e-mail-domaint, valamint az alkalmazásokra is kiterjedő hivatalos SZLG+ ÁSZF URL-jét. Az ajánlott gyakoriság első alkalommal, majd 30 naponta jeleníti meg a hiányzóadat- és jelkulcs-ajánlatot. Az SZLG+ ÁSZF-re csak beállított dokumentum esetén hivatkozhat fejlesztő. A címtár normál felhasználói keresése és a csoporttag-választó az iskolai domaint használja; staff/admin keresésnél nincs domainkorlátozás. A csoportos postafiók besorolása explicit adminisztrátori jelölés, nem pusztán e-mail-cím formátumából következik.",
                     "A kiszolgáló titkait, HTTPS-t, OIDC aláírókulcsot, e-mail-küldést és adatbázist ne ezen az adminfelületen kezeld: ezek telepítési beállítások, a SZLG+ fejlesztői/üzemeltetői feladathoz tartoznak.",
                 ],
             },
@@ -299,7 +300,7 @@ DOCS = {
             {
                 "title": "Tokenek, hozzájárulás és biztonság",
                 "paragraphs": [
-                    "Az ID token aláírt RS256 JWT, a hozzáférési token viszont nem ID token, hanem API-erőforrás elérésére szolgáló opaque token. A tokenek alapértelmezett élettartama egy óra. Ha API-t használsz, az access tokent kezeld hozzáférési tokenként; ID tokent ne küldj API bearer tokenként.",
+                    "Az ID token aláírt RS256 JWT, a hozzáférési token viszont nem ID token, hanem API-erőforrás elérésére szolgáló opaque token. Mindkettő alapértelmezett élettartama egy óra; az adminisztrátor a Globális beállításokban külön módosíthatja az új access és ID tokenek élettartamát. Ha API-t használsz, az access tokent kezeld hozzáférési tokenként; ID tokent ne küldj API bearer tokenként.",
                     "A felhasználó tartósan megadhatja az engedélyt, beállíthat automatikus továbbirányítást vagy belépésenkénti megerősítést, illetve az SZLG+ felületén visszavonhatja az app hozzáférését. A visszavonás a későbbi SZLG+ hozzáférést vonja vissza; az alkalmazás saját munkamenetének lezárását az appnak kell kezelnie.",
                 ],
                 "bullets": [
@@ -435,6 +436,20 @@ def privacy(request):
 @require_GET
 def terms_of_service(request):
     return render(request, "portal/terms.html")
+
+
+@require_GET
+def dpia(request):
+    scoped_applications = (
+        ApplicationProfile.objects.filter(uses_szlg_terms_of_service=True)
+        .select_related("application")
+        .order_by(Lower("application__name"), "application__name", "application_id")
+    )
+    return render(
+        request,
+        "portal/dpia.html",
+        {"scoped_applications": scoped_applications},
+    )
 
 
 @require_GET

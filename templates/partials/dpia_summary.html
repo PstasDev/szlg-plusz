@@ -1,0 +1,157 @@
+<div class="dpia-content">
+  <div class="dpia-meta">
+    <p><strong>Adatkezelő:</strong> Kőbányai Szent László Gimnázium</p>
+    <p><strong>Az összefoglaló alapja:</strong> a <a href="{% url 'privacy' %}">2026. október 31-én frissített adatkezelési tájékoztató</a> és az <a href="{% url 'terms' %}">SZLG+ ÁSZF</a>.</p>
+    <p><strong>Hatókör:</strong> az SZLG+ központi azonosítás és azok a csatlakozó alkalmazások, amelyekre az SZLG+ ÁSZF kiterjed.</p>
+  </div>
+
+  <aside class="dpia-notice" aria-label="A nyilvános összefoglaló korlátai">
+    <p><strong>Az oldal nyilvános, minőségi összefoglaló.</strong> A forrásdokumentumok alapján mutatja be a fő adatkezelési folyamatokat, kockázatokat és védelmi intézkedéseket. Nem tartalmaz alkalmazásonkénti forráskód- vagy infrastruktúra-auditot; a részletes, belső értékeléshez az appgazdák és az adatkezelő műszaki ellenőrzése is szükséges.</p>
+  </aside>
+
+  <h2 id="cel-hatokor">1. Cél és hatókör</h2>
+  <p>Az adatvédelmi hatásvizsgálat (DPIA) célja, hogy feltárja a személyes adatok kezelésével járó kockázatokat, és értékelje azok csökkentésére szolgáló intézkedéseket. Ez az összefoglaló az SZLG+ központi bejelentkezését és a központi SZLG+ ÁSZF hatálya alá tartozó csatlakozó alkalmazásokat vizsgálja.</p>
+  <p>Az alkalmazások körét a rendszerben már meglévő, „az SZLG+ ÁSZF-je kiterjed az alkalmazásra” beállítás jelöli. Ez a DPIA hatókörét azonosítja; nem jelent külön, alkalmazásonként kötelező DPIA-mezőt, és önmagában nem állapítja meg, hogy minden appra külön DPIA kötelező.</p>
+  <p>Az ÁSZF és az adatkezelési tájékoztató név szerint említi az FTV-t, a Stúdiót, az Igazoláskezelőt, a sport.szlg.info-t, az app.szlg.info-t, a NodeWS-t és a szlg.info-t. Az alkalmazásprofilok alapján jelenleg az ÁSZF hatálya alá sorolt appok:</p>
+  {% if scoped_applications %}
+    <ul class="dpia-app-list">
+      {% for profile in scoped_applications %}
+        <li><strong>{{ profile.application.name }}</strong>{% if profile.short_description %}<br>{{ profile.short_description }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="dpia-empty">Az alkalmazás-nyilvántartás jelenleg nem tartalmaz olyan profilt, amelynél az SZLG+ ÁSZF alkalmazása be van jelölve. Az ÁSZF-ben nevesített rendszerek a fenti felsorolásban ettől függetlenül szerepelnek.</p>
+  {% endif %}
+  <p>A felsorolt terméknevek több, egymással kapcsolatban álló funkciót is jelenthetnek; az alkalmazásprofilok nevei az aktuális nyilvántartást követik.</p>
+
+  <h2 id="folyamat">2. Az adatkezelés leírása</h2>
+  <p>A központi rendszer és a csatlakozó appok közötti, dokumentumokból levezethető adatfolyam:</p>
+  <div class="dpia-flow">
+    <article class="dpia-card">
+      <span class="dpia-step">01</span>
+      <h3>Központi fiók</h3>
+      <p>A felhasználó az SZLG+ rendszerben azonosítja magát. A központi fiók kezeli a bejelentkezéshez és a jogosultságokhoz szükséges adatokat.</p>
+    </article>
+    <article class="dpia-card">
+      <span class="dpia-step">02</span>
+      <h3>Engedélyezés</h3>
+      <p>A csatlakozó alkalmazás csak a kért hozzáféréseket kapja meg; az adatmegosztás a jóváhagyott adatkörre korlátozódik. Az engedélyek a felhasználói felületen áttekinthetők és visszavonhatók.</p>
+    </article>
+    <article class="dpia-card">
+      <span class="dpia-step">03</span>
+      <h3>Alkalmazásspecifikus használat</h3>
+      <p>Az app a saját feladatához kapcsolódó adatokat kezelheti. A részletes adatbázis-, naplózási és megőrzési gyakorlat alkalmazásonként eltérhet, ezért külön ellenőrzendő.</p>
+    </article>
+  </div>
+
+  <h2 id="adatok">3. Érintettek és kezelt adatok</h2>
+  <p>Az érintettek közé diákok — köztük kiskorúak —, gondviselők, pedagógusok, egyéb munkatársak, öregdiákok és külsős felhasználók tartozhatnak.</p>
+  <div class="dpia-data-grid">
+    <article class="dpia-card">
+      <h3>Központi fiók és azonosítás</h3>
+      <ul class="dpia-bullet-list">
+        <li>Név és e-mail-cím; a regisztrációkor megadott telefonszám és születési dátum.</li>
+        <li>Diákoknál OM-azonosító és tagozat; munkatársaknál szerepkör és beosztás.</li>
+        <li>Jelszó-hashek, belépési metaadatok és az alkalmazásnak jóváhagyott jogosultsági, csoport- vagy szerepadatok.</li>
+      </ul>
+    </article>
+    <article class="dpia-card">
+      <h3>Alkalmazásspecifikus adatok</h3>
+      <ul class="dpia-bullet-list">
+        <li>A sportalkalmazás a kategóriákba soroláshoz születési dátumot és nemet kezel.</li>
+        <li>Az FTV és a Stúdió kapcsolattartási adatokat, megrendelői adatokat, illetve forgatásokhoz, stábokhoz és rendezvényekhez kapcsolódó részvételi előzményeket kezelhet.</li>
+        <li>Az Igazoláskezelő a diákok igazolásainak indoklását kezeli; ezek az indoklások különösen bizalmasak, és érzékeny információt is felfedhetnek.</li>
+        <li>A szlg.info feladatmegoldásokat és értékeléseket, az app.szlg.info és a NodeWS pedig rendezvényregisztrációkhoz, rendelésekhez és más funkciókhoz szükséges adatokat kezelhet.</li>
+      </ul>
+    </article>
+  </div>
+  <aside class="dpia-notice">
+    <p><strong>Külön figyelmet igénylő adatok:</strong> a kiskorúak adatai, az igazolások indoklásai, valamint a diákokról készült kép- és hangfelvételek. Az adatkezelési tájékoztató az iskolai weboldal médiatartalmait és kapcsolatfelvételi űrlapját is ismerteti; ezek csak akkor részei az itt körülírt appfolyamatnak, ha ténylegesen az ÁSZF hatálya alá tartozó alkalmazáshoz kapcsolódnak.</p>
+  </aside>
+
+  <h2 id="aranyossag">4. Cél, szükségesség és arányosság</h2>
+  <div class="dpia-data-grid">
+    <article class="dpia-card">
+      <h3>Központi bejelentkezés</h3>
+      <p>Az egységes azonosítás célja, hogy ne kelljen minden iskolai alkalmazáshoz külön fiókot létrehozni, és a hozzáférések egy központi felületen legyenek kezelhetők. Ez csökkentheti a párhuzamos fiókok és a szükségtelen adatismétlés mennyiségét.</p>
+    </article>
+    <article class="dpia-card">
+      <h3>Adatminimalizálás és célhoz kötöttség</h3>
+      <p>A tájékoztató és az ÁSZF szerint az appok csak működésükhöz szükséges, jóváhagyott adatokat kaphatnak, és azokat az ismertetett célokra használhatják. A felhasználó a megosztási engedélyeket áttekintheti és visszavonhatja.</p>
+    </article>
+  </div>
+  <p>A SmartGroupok az adatkezelési tájékoztató szerint technikai hozzáférés-szabályozást végeznek. A tájékoztató álláspontja szerint ez nem a GDPR 22. cikke szerinti, joghatással járó vagy hasonlóan jelentős automatizált döntés; a jogosultsági szabályok és az esetleges téves besorolás következményeinek rendszeres felülvizsgálata ettől még indokolt.</p>
+
+  <h2 id="kockazatok">5. Fő kockázatok</h2>
+  <p>Az alábbiak a közzétett dokumentumok alapján azonosítható fő kockázati területek. A valószínűség és a hatás apponkénti, számszerű értékelése a nyilvános forrásokból nem állapítható meg.</p>
+  <div class="dpia-risk-grid">
+    <article class="dpia-risk-card">
+      <h3>Fiókátvétel vagy jogosulatlan hozzáférés</h3>
+      <p>Más személy hozzáférhet a fiókhoz vagy az alkalmazás által kezelt adatokhoz.</p>
+      <span class="dpia-label">Dokumentált védelem</span>
+      <p>HTTPS, jelszó-hashelés, Passkey-támogatás, valamint a külsős fiókok emberi felülvizsgálata.</p>
+    </article>
+    <article class="dpia-risk-card">
+      <h3>Túl széles adatmegosztás vagy célidegen felhasználás</h3>
+      <p>Az alkalmazás a szükségesnél több adatot kérhet, vagy az átvett adatot az eredeti céltól eltérően használhatja.</p>
+      <span class="dpia-label">Dokumentált védelem</span>
+      <p>Jóváhagyáshoz kötött hozzáférések, az adatmegosztás visszavonhatósága és az ÁSZF célhoz kötöttségi, továbbadási és tárolási korlátozásai.</p>
+    </article>
+    <article class="dpia-risk-card">
+      <h3>Kiskorúak és különösen bizalmas indoklások</h3>
+      <p>Az igazolások indoklásának illetéktelen megismerése vagy a tanulói adatok jogosulatlan összekapcsolása jelentős sérelmet okozhat.</p>
+      <span class="dpia-label">Ellenőrizendő</span>
+      <p>Az apponkénti hozzáférési körök, megőrzési idők, törlési folyamatok és hozzáférési naplók tényleges működését a nyilvános dokumentumok nem részletezik.</p>
+    </article>
+    <article class="dpia-risk-card">
+      <h3>Kép- és hangfelvételek nyilvánossá válása</h3>
+      <p>A diákokról készült médiatartalmak széles körben elérhetővé válhatnak, és a közzététel után másolatok készülhetnek róluk.</p>
+      <span class="dpia-label">Dokumentált védelem</span>
+      <p>A tájékoztató beiratkozáskor aláírt gondviselői nyilatkozatot, a média tagozatos alkotásoknál pedig önkéntes, kifejezett hozzájárulást nevez meg jogalapként.</p>
+    </article>
+    <article class="dpia-risk-card">
+      <h3>Alkalmazásszintű tárolás és szolgáltatók</h3>
+      <p>Nem megfelelő jogosultság, túl hosszú megőrzés vagy egy szolgáltatói incidens adatvesztéshez, hozzáféréshez vagy adattovábbításhoz vezethet.</p>
+      <span class="dpia-label">Ellenőrizendő</span>
+      <p>A tájékoztató felsorolja a DigitalOcean, GitHub, Vercel, Google és Cloudflare szolgáltatókat, de az egyes appokhoz rendelt szolgáltatókat, adattárolási helyeket és adattovábbításokat külön kell rögzíteni.</p>
+    </article>
+    <article class="dpia-risk-card">
+      <h3>Leállás vagy azonosítási hiba</h3>
+      <p>Az SZLG+ vagy egy app kiesése akadályozhatja a belépést, regisztrációt vagy egyes ügyintézési funkciókat.</p>
+      <span class="dpia-label">Dokumentált korlát</span>
+      <p>Az ÁSZF nem garantál folyamatos, hibamentes rendelkezésre állást. Fizetős szolgáltatás kizárólagos SZLG+ belépéstől való függése csak előzetes írásbeli engedéllyel lehetséges.</p>
+    </article>
+  </div>
+
+  <h2 id="intezkedesek">6. Védelmi intézkedések</h2>
+  <p>A forrásdokumentumok az alábbi intézkedéseket rögzítik:</p>
+  <ul class="dpia-bullet-list">
+    <li>Titkosított HTTPS-kommunikáció, jelszavak hashelt tárolása, valamint jelszómentes Passkey-azonosítás támogatása.</li>
+    <li>OIDC-alapú azonosítás és jóváhagyott adatkörök; a felhasználó az engedélyeket a dashboardon megtekintheti és visszavonhatja.</li>
+    <li>Az SZLG+ ÁSZF tiltja a személyes adatok célidegen, etikátlan vagy illetéktelen kezelését, illetve jogosulatlan továbbadását.</li>
+    <li>A külsős fiókok aktiválását adminisztrátori felülvizsgálat előzi meg; a tájékoztató adatvédelmi incidens esetére az érintettek értesítését írja le.</li>
+    <li>A weboldalak nem használnak marketingcélú, más webhelyeken átívelő nyomkövető sütiket.</li>
+  </ul>
+  <p>Ezek dokumentált intézkedések; hatékonyságuk és apponkénti megvalósulásuk csak az üzemeltetési beállítások és az alkalmazáskód ellenőrzésével igazolható.</p>
+
+  <h2 id="kovetkeztetes">7. Következtetés és szükséges további ellenőrzések</h2>
+  <p>A központi azonosítás és az alkalmazásspecifikus adatkezelés céljai a közzétett dokumentumok alapján körülhatároltak, és több hozzáférés-védelmi intézkedés is szerepel bennük. Fokozott figyelmet igényelnek a kiskorúak adatai, az igazolások indoklásai, a médiatartalmak, valamint az appok saját adatbázisaiban tárolt adatok.</p>
+  <p>A nyilvános források önmagukban nem elegendők az egyes appok megmaradó kockázatának végleges vagy számszerű minősítéséhez. A teljes belső értékelés részeként alkalmazásonként célszerű ellenőrizni:</p>
+  <ol>
+    <li>az igényelt OIDC-adatköröket, azok célját és az alkalmazásban történő tényleges felhasználását;</li>
+    <li>az adatbázisokhoz, naplókhoz és biztonsági másolatokhoz hozzáférő szerepköröket;</li>
+    <li>az adatmegőrzési és törlési határidőket, beleértve a biztonsági másolatokat;</li>
+    <li>az alkalmazásonként igénybe vett adatfeldolgozókat, tárhelyeket, adattárolási helyeket és adattovábbításokat;</li>
+    <li>az incidenskezelés és az érintettek értesítésének apponkénti folyamatát;</li>
+    <li>az igazolások indoklásához és más kiemelten bizalmas adatokhoz való hozzáférés korlátozását.</li>
+  </ol>
+  <p>Az adatkezelőnek kell jóváhagynia a teljes értékelést, elfogadnia a megmaradó kockázatokat, és szükség esetén megtennie a GDPR szerinti további lépéseket. Ez a nyilvános összefoglaló nem helyettesíti az apponkénti műszaki ellenőrzést vagy az adatkezelő belső dokumentációját.</p>
+
+  <h2 id="kapcsolat">8. Kapcsolat és források</h2>
+  <p>Adatvédelmi kérdésben: <a href="mailto:molnar.attila@szlgbp.hu">Molnár Attila · molnar.attila@szlgbp.hu</a>. Technikai kérdésben: <a href="mailto:balla.botond.23f@szlgbp.hu">Balla Botond · balla.botond.23f@szlgbp.hu</a>.</p>
+  <ul class="dpia-bullet-list">
+    <li><a href="{% url 'privacy' %}">Adatkezelési tájékoztató</a></li>
+    <li><a href="{% url 'terms' %}">Általános Szerződési Feltételek (ÁSZF)</a></li>
+    <li><a href="{% url 'supported-applications' %}">Támogatott alkalmazások katalógusa</a></li>
+  </ul>
+</div>
