@@ -259,6 +259,7 @@ class CustomUser(AbstractUser):
         help_text="A címtár külön csoportos postafiókként jeleníti meg; ezt ne az e-mail-címből következtesd.",
     )
     oidc_subject = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    public_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     # Overrides PermissionsMixin.groups only to give it a clear, Hungarian name.
     groups = models.ManyToManyField(
         Group,

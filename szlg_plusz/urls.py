@@ -4,6 +4,7 @@ from django.views.generic.base import RedirectView
 
 from api import dashboard_views, password_reset_views
 from api import application_review_views
+from api import email_signature_views
 from api import portal_views
 from api import registration_views
 from api import school_account_views
@@ -33,6 +34,21 @@ urlpatterns = [
         name="supported-applications",
     ),
     path("dashboard/", dashboard_views.dashboard, name="dashboard"),
+    path(
+        "dashboard/email-signature/",
+        email_signature_views.dashboard_email_signature,
+        name="email-signature",
+    ),
+    path(
+        "verify/user/<uuid:public_id>/",
+        email_signature_views.verify_public_user,
+        name="user-verification",
+    ),
+    path(
+        "badge/user/<uuid:public_id>.svg",
+        email_signature_views.user_verification_badge,
+        name="user-verification-badge",
+    ),
     path("docs/", portal_views.docs, name="docs"),
     path("adatvedelem/", portal_views.privacy, name="privacy"),
     path("aszf/", portal_views.terms_of_service, name="terms"),

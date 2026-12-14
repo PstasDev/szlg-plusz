@@ -1,0 +1,250 @@
+.signature-workspace {
+  display: grid;
+  grid-template-columns: minmax(17rem, .86fr) minmax(0, 1.14fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.signature-settings > h2,
+.signature-guide > h2 {
+  margin: 0 0 .25rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.signature-controls {
+  display: grid;
+  gap: 1rem;
+}
+
+.signature-no-institutional-line {
+  margin: 0;
+  color: var(--muted);
+  font-size: .83rem;
+}
+
+.signature-checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: .7rem;
+  min-width: 0;
+  padding: .65rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  cursor: pointer;
+}
+
+.signature-checkbox input {
+  flex: none;
+  margin: .25rem 0 0;
+  accent-color: var(--primary);
+}
+
+.signature-checkbox span {
+  display: grid;
+  min-width: 0;
+  gap: .1rem;
+}
+
+.signature-checkbox strong {
+  font-size: .9rem;
+  font-weight: 500;
+}
+
+.signature-checkbox small {
+  color: var(--muted);
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+
+.signature-checkbox input:disabled {
+  cursor: not-allowed;
+}
+
+.signature-checkbox.is-unavailable {
+  cursor: not-allowed;
+  opacity: .7;
+}
+
+.signature-custom-title {
+  margin-top: .7rem;
+}
+
+.signature-custom-title[hidden] {
+  display: none;
+}
+
+.signature-fieldset {
+  display: grid;
+  gap: .5rem;
+  min-width: 0;
+  margin: 0;
+  padding: .8rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+}
+
+.signature-fieldset legend {
+  padding: 0 .35rem;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.signature-fieldset .signature-checkbox {
+  border: 0;
+  padding: .35rem .15rem;
+}
+
+.signature-privacy-note {
+  margin: 1.1rem 0 0;
+  padding: .75rem .85rem;
+  border-left: 3px solid var(--accent);
+  background: var(--tint);
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.signature-preview-column {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.signature-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: .85rem;
+}
+
+.signature-panel-heading h2 {
+  margin: 0 0 .2rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.signature-panel-heading .lead {
+  margin: 0;
+}
+
+.signature-panel-heading .badge {
+  flex: none;
+}
+
+.signature-preview-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
+  padding: 1rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--bg);
+}
+
+.signature-preview {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.signature-preview > table {
+  margin: 0 auto;
+}
+
+.signature-copy-actions {
+  align-items: stretch;
+}
+
+.signature-copy-actions .btn {
+  min-height: 2.5rem;
+}
+
+.signature-copy-actions .btn .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.signature-copy-status {
+  min-height: 1.4rem;
+  margin: .7rem 0 0;
+  color: var(--success);
+  font-size: .87rem;
+}
+
+.signature-clipboard-hint {
+  margin: .25rem 0 0;
+  font-size: .8rem;
+}
+
+.signature-steps {
+  display: grid;
+  gap: .25rem;
+  margin: .8rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.signature-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  padding: .7rem 0;
+  border-top: 1px solid var(--divider);
+}
+
+.signature-steps li:first-child {
+  border-top: 0;
+}
+
+.signature-step-number {
+  display: grid;
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: .85rem;
+  font-weight: 700;
+}
+
+.signature-steps li > span:last-child {
+  display: grid;
+  gap: .12rem;
+}
+
+.signature-steps strong {
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.signature-steps small {
+  color: var(--muted);
+  font-size: .82rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .signature-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 540px) {
+  .signature-panel-heading {
+    display: grid;
+  }
+
+  .signature-copy-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .signature-preview-frame {
+    padding: .6rem;
+  }
+}

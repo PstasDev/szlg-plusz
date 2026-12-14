@@ -1,0 +1,312 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+
+{% block title %}E-mail aláírás{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/email-signature.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>E-mail aláírás</h1>
+      <p class="muted">Készíts hivatalos, a profilodhoz visszamutató digitális névjegyet.</p>
+    </div>
+  </div>
+
+  <div class="signature-workspace">
+    <section class="panel signature-settings" aria-labelledby="signature-settings-title">
+      <h2 id="signature-settings-title">Aláírás testreszabása</h2>
+      <p class="lead muted">A módosítások az előnézetben azonnal megjelennek.</p>
+
+      <div class="signature-controls">
+        <label class="signature-checkbox">
+          <input type="checkbox" checked disabled aria-label="A teljes név kötelezően megjelenik">
+          <span><strong>Teljes név</strong><small>Kötelező · a profilodból</small></span>
+        </label>
+
+        <label class="signature-checkbox">
+          <input type="checkbox" checked disabled aria-label="Az e-mail-cím kötelezően megjelenik">
+          <span><strong>E-mail-cím · kötelező</strong><small>{{ request.user.email }}</small></span>
+        </label>
+
+        {% if institutional_line %}
+          <label class="signature-checkbox">
+            <input type="checkbox" checked disabled aria-label="Az intézményi státusz és az ismert osztály kötelezően megjelenik">
+            <span><strong>Iskolai státusz / osztály · kötelező</strong><small>{{ institutional_line }}</small></span>
+          </label>
+        {% else %}
+          <p class="hint signature-no-institutional-line">A profilodból nem állapítható meg tanulói vagy pedagógusi státusz, ezért ez a sor nem kerül az aláírásba.</p>
+        {% endif %}
+
+        <div class="fld">
+          <label for="signature-role-select">Plusz szerepkör / beosztás (opcionális)</label>
+          <select id="signature-role-select">
+            <option value="" selected>Ne jelenjen meg plusz beosztás</option>
+            <option value="__custom__">Saját beosztás megadása</option>
+            {% for group in manual_groups %}
+              <option value="{{ group.name }}">{{ group.name }}</option>
+            {% endfor %}
+            {% for role in institutional_roles %}
+              <option value="{{ role.name }}">{{ role.name }} · iskolai szerepkör</option>
+            {% endfor %}
+          </select>
+          <div class="fld signature-custom-title" id="signature-custom-title">
+            <label for="signature-role-input">Saját plusz beosztás</label>
+            <input id="signature-role-input" type="text" maxlength="120" autocomplete="organization-title" placeholder="Például: FTV stábvezető">
+          </div>
+          <p class="hint">Ez a sor az automatikusan megjelenő tanulói/pedagógusi státuszon és osztályon felül kerül be. Saját ManualGroup-tagságot is választhatsz; a beírt titulust az SZLG+ nem ellenőrzi.</p>
+        </div>
+
+        <fieldset class="signature-fieldset">
+          <legend>Megjelenő adatok</legend>
+          <label class="signature-checkbox{% if not has_phone %} is-unavailable{% endif %}">
+            <input id="signature-show-phone" type="checkbox"{% if has_phone %} checked{% else %} disabled{% endif %}>
+            <span><strong>Telefonszám</strong><small>{% if has_phone %}{{ request.user.phone }}{% else %}Nincs telefonszám megadva a profilodban{% endif %}</small></span>
+          </label>
+          <label class="signature-checkbox">
+            <input id="signature-show-school" type="checkbox" checked>
+            <span><strong>Intézmény neve</strong><small>Kőbányai Szent László Gimnázium</small></span>
+          </label>
+        </fieldset>
+
+        <div class="fld">
+          <label for="signature-theme">Vizuális téma</label>
+          <select id="signature-theme">
+            <option value="light">Világos kártya</option>
+            <option value="dark">Sötét kártya</option>
+            <option value="minimal">Minimalista vonalas</option>
+          </select>
+        </div>
+      </div>
+
+      <p class="signature-privacy-note">Az aláírásban szereplő névjegy a SZLG+ publikus ellenőrző oldalára mutat. Az oldal csak a publikusnak jelölt csoporttagságokat jeleníti meg.</p>
+    </section>
+
+    <div class="signature-preview-column">
+      <section class="panel" aria-labelledby="signature-preview-title">
+        <div class="signature-panel-heading">
+          <div>
+            <h2 id="signature-preview-title">Élő előnézet</h2>
+            <p class="lead muted">A Gmailbe másolt változat táblázatos elrendezést és beágyazott stílusokat használ.</p>
+          </div>
+          <span class="badge ok">SZLG+ ellenőrizhető</span>
+        </div>
+
+        <div class="signature-preview-frame">
+          <div id="signature-preview" class="signature-preview" role="region" aria-label="E-mail aláírás előnézete"></div>
+        </div>
+
+        <div class="form-actions signature-copy-actions">
+          <button type="button" class="btn" id="signature-copy-rich">
+            {% include "partials/icon.html" with name="signature" %}
+            Aláírás másolása (Gmailhez)
+          </button>
+          <button type="button" class="btn outline" id="signature-copy-html">HTML kód másolása</button>
+        </div>
+        <p id="signature-copy-status" class="signature-copy-status" role="status" aria-live="polite"></p>
+        <p class="muted signature-clipboard-hint">A formázott vágólap használatához HTTPS-kapcsolat és ezt támogató böngésző szükséges.</p>
+      </section>
+
+      <section class="panel signature-guide" aria-labelledby="gmail-guide-title">
+        <h2 id="gmail-guide-title">Hogyan állítsd be Gmailben?</h2>
+        <ol class="signature-steps">
+          <li><span class="signature-step-number">1</span><span><strong>Nyisd meg a beállításokat</strong><small>Gmailben kattints a fogaskerékre, majd az „Összes beállítás megtekintése” gombra.</small></span></li>
+          <li><span class="signature-step-number">2</span><span><strong>Illeszd be az aláírást</strong><small>Az „Általános” fül „Aláírás” részében hozz létre egy aláírást, majd kattints a fenti másolás gombra és illeszd be Ctrl+V-vel.</small></span></li>
+          <li><span class="signature-step-number">3</span><span><strong>Mentsd el</strong><small>Görgess az oldal aljára, és válaszd a „Módosítások mentése” lehetőséget.</small></span></li>
+        </ol>
+      </section>
+    </div>
+  </div>
+
+  {{ signature_data|json_script:"signature-profile-data" }}
+{% endblock %}
+
+{% block scripts %}
+  {{ block.super }}
+  <script>
+    (() => {
+      const profile = JSON.parse(document.getElementById("signature-profile-data").textContent);
+      const preview = document.getElementById("signature-preview");
+      const roleSelect = document.getElementById("signature-role-select");
+      const roleInput = document.getElementById("signature-role-input");
+      const customTitle = document.getElementById("signature-custom-title");
+      const themeSelect = document.getElementById("signature-theme");
+      const showPhone = document.getElementById("signature-show-phone");
+      const showSchool = document.getElementById("signature-show-school");
+      const status = document.getElementById("signature-copy-status");
+
+      const themes = {
+        light: {
+          background: "#ffffff", border: "#d9e3df", divider: "#287565",
+          name: "#163f39", text: "#304442", muted: "#657775", accent: "#155c50"
+        },
+        dark: {
+          background: "#102a2b", border: "#31504d", divider: "#c8f0df",
+          name: "#ffffff", text: "#e6f0ec", muted: "#bbccc6", accent: "#c8f0df"
+        },
+        minimal: {
+          background: "#ffffff", border: "transparent", divider: "#a8b8b3",
+          name: "#273538", text: "#344347", muted: "#718082", accent: "#174746"
+        }
+      };
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, (character) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+        })[character]);
+      }
+
+      function selectedExtraTitle() {
+        if (roleSelect.value === "__custom__") return roleInput.value.trim();
+        return roleSelect.value.trim();
+      }
+
+      function buildSignature() {
+        const colors = themes[themeSelect.value] || themes.light;
+        const fullName = escapeHtml(profile.full_name || profile.email);
+        const extraTitle = selectedExtraTitle();
+        const rows = [];
+
+        rows.push(
+          `<tr><td style="padding:0 0 3px;font-family:Arial,Helvetica,sans-serif;font-size:20px;line-height:25px;font-weight:700;color:${colors.name};">${fullName}</td></tr>`
+        );
+
+        if (profile.institutional_line) {
+          rows.push(
+            `<tr><td style="padding:0 0 5px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:19px;font-weight:600;color:${colors.accent};">${escapeHtml(profile.institutional_line)}</td></tr>`
+          );
+        }
+
+        if (extraTitle) {
+          rows.push(
+            `<tr><td style="padding:0 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:19px;font-weight:600;color:${colors.accent};">${escapeHtml(extraTitle)}</td></tr>`
+          );
+        }
+
+        const email = escapeHtml(profile.email || "");
+        rows.push(
+          `<tr><td style="padding:0 0 4px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:${colors.text};"><span style="color:${colors.muted};">E-mail:&nbsp;&nbsp;</span><a href="mailto:${email}" style="color:${colors.accent};text-decoration:none;">${email}</a></td></tr>`
+        );
+
+        if (showPhone.checked && profile.phone) {
+          const phone = escapeHtml(profile.phone);
+          const tel = escapeHtml(profile.phone.replace(/[^0-9+*#,;]/g, ""));
+          rows.push(
+            `<tr><td style="padding:0 0 4px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:${colors.text};"><span style="color:${colors.muted};">Tel.:&nbsp;&nbsp;</span><a href="tel:${tel}" style="color:${colors.accent};text-decoration:none;">${phone}</a></td></tr>`
+          );
+        }
+
+        if (showSchool.checked) {
+          rows.push(
+            `<tr><td style="padding:3px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:${colors.muted};">${escapeHtml(profile.school_name)}</td></tr>`
+          );
+        }
+
+        rows.push(
+          `<tr><td style="padding:12px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:16px;"><a href="${escapeHtml(profile.verify_url)}" style="display:inline-block;color:${colors.accent};text-decoration:none;"><img src="${escapeHtml(profile.badge_url)}" width="206" height="31" alt="SZLG+ hitelesített profil ellenőrzése" style="display:block;width:206px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;"></a></td></tr>`
+        );
+
+        const outerBorder = themeSelect.value === "minimal" ? "border:0;" : `border:1px solid ${colors.border};`;
+        const html = [
+          `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="620" style="width:100%;max-width:620px;border-collapse:collapse;${outerBorder}background-color:${colors.background};font-family:Arial,Helvetica,sans-serif;color:${colors.text};">`,
+          "<tbody><tr>",
+          `<td width="92" align="center" valign="middle" style="width:92px;padding:17px 12px;background-color:${colors.background};">`,
+          "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tbody>",
+          `<tr><td align="center" style="padding:0 0 7px;"><a href="${escapeHtml(profile.site_url)}" style="text-decoration:none;"><img src="${escapeHtml(profile.logo_url)}" width="43" alt="Kőbányai Szent László Gimnázium címere" style="display:block;width:43px;height:auto;border:0;outline:none;text-decoration:none;background-color:#ffffff;padding:4px;"></a></td></tr>`,
+          `<tr><td align="center" style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:18px;font-weight:700;letter-spacing:1px;color:${colors.name};">SZLG<span style="color:${colors.accent};">+</span></td></tr>`,
+          "</tbody></table>",
+          "</td>",
+          `<td width="2" style="width:2px;background-color:${colors.divider};font-size:0;line-height:0;">&nbsp;</td>`,
+          `<td valign="middle" style="padding:16px 20px;background-color:${colors.background};">`,
+          "<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" style=\"width:100%;border-collapse:collapse;\"><tbody>",
+          rows.join(""),
+          "</tbody></table>",
+          "</td>",
+          "</tr></tbody></table>"
+        ].join("");
+
+        const plainLines = [profile.full_name || profile.email];
+        if (profile.institutional_line) plainLines.push(profile.institutional_line);
+        if (extraTitle) plainLines.push(extraTitle);
+        plainLines.push(profile.email || "");
+        if (showPhone.checked && profile.phone) plainLines.push(profile.phone);
+        if (showSchool.checked) plainLines.push(profile.school_name);
+        plainLines.push(`SZLG+ Hitelesített Profil: ${profile.verify_url}`);
+
+        return { html, plain: plainLines.join("\n") };
+      }
+
+      function updatePreview() {
+        customTitle.hidden = roleSelect.value !== "__custom__";
+        preview.innerHTML = buildSignature().html;
+      }
+
+      function fallbackCopy(text) {
+        const field = document.createElement("textarea");
+        field.value = text;
+        field.setAttribute("readonly", "");
+        field.style.position = "fixed";
+        field.style.left = "-9999px";
+        document.body.appendChild(field);
+        field.select();
+        let copied = false;
+        try {
+          copied = document.execCommand("copy");
+        } catch (error) {
+          copied = false;
+        }
+        field.remove();
+        return copied;
+      }
+
+      document.querySelectorAll(".signature-controls input, .signature-controls select").forEach((control) => {
+        control.addEventListener("input", updatePreview);
+        control.addEventListener("change", updatePreview);
+      });
+
+      document.getElementById("signature-copy-rich").addEventListener("click", async () => {
+        const content = buildSignature();
+        if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+          try {
+            const item = new ClipboardItem({
+              "text/html": new Blob([content.html], { type: "text/html" }),
+              "text/plain": new Blob([content.plain], { type: "text/plain" })
+            });
+            await navigator.clipboard.write([item]);
+            status.textContent = "Az aláírás formázással együtt a vágólapra került. Illeszd be a Gmail aláírás-szerkesztőjébe Ctrl+V-vel.";
+            return;
+          } catch (error) {
+            // Fall back to plain text when rich clipboard access is unavailable.
+          }
+        }
+
+        if (fallbackCopy(content.plain)) {
+          status.textContent = "A böngésző nem engedélyezte a formázott vágólapot; az egyszerű szöveges változatot másoltuk ki.";
+        } else {
+          status.textContent = "A másolás nem sikerült. Engedélyezd a vágólap használatát, vagy másold ki a HTML-kódot külön.";
+        }
+      });
+
+      document.getElementById("signature-copy-html").addEventListener("click", async () => {
+        const html = buildSignature().html;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(html);
+            status.textContent = "A HTML-kód a vágólapra került.";
+            return;
+          }
+        } catch (error) {
+          // Use the local copy fallback below.
+        }
+
+        status.textContent = fallbackCopy(html)
+          ? "A HTML-kód a vágólapra került."
+          : "A másolás nem sikerült; próbáld meg HTTPS-kapcsolaton keresztül.";
+      });
+
+      updatePreview();
+    })();
+  </script>
+{% endblock %}

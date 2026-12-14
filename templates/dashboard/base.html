@@ -15,6 +15,7 @@
   </script>
   <link rel="stylesheet" href="{% static 'css/theme.css' %}">
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  {% block extra_head %}{% endblock %}
 </head>
 <body class="dash">
   <header class="topbar">
@@ -34,6 +35,7 @@
   <div class="layout">
     <nav class="sidenav" aria-label="Főmenü">
       <a href="{% url 'dashboard' %}"{% if section == "profile" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="user" %}Profil</a>
+      <a href="{% url 'email-signature' %}"{% if section == "email-signature" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="signature" %}E-mail aláírás</a>
       <a href="{% url 'security' %}"{% if section == "security" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="lock" %}Biztonság</a>
       <a href="{% url 'applications' %}"{% if section == "applications" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="grid" %}Alkalmazásaim</a>
       <a href="{% url 'grants' %}"{% if section == "grants" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="link" %}Engedélyek</a>
