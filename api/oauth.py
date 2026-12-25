@@ -73,7 +73,7 @@ class SZLGPlusOAuth2Validator(OAuth2Validator):
                     "manual_groups": sorted(
                         {
                             ancestor.full_path
-                            for group in user.manual_groups.all()
+                            for group in user.school_groups()
                             for ancestor in group.get_ancestors(include_self=True)
                         }
                     ) if school_access else [],

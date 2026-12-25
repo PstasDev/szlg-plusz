@@ -91,12 +91,10 @@ def dashboard_email_signature(request):
             "signature_data": signature_data,
             "institutional_line": institutional_line,
             "has_phone": bool((user.phone or "").strip()),
-            "manual_groups": user.manual_groups.only("id", "name").order_by(
+            "manual_groups": user.school_groups().only("id", "name").order_by(
                 "tree_id", "lft"
             ),
-            "institutional_roles": (
-                user.institutional_roles.only("id", "name").order_by("name")
-            ),
+            "institutional_roles": user.current_roles(),
         },
     )
 
@@ -109,12 +107,12 @@ def verify_public_user(request, public_id):
     public_roles = []
     if user.is_active:
         public_groups = list(
-            user.manual_groups.filter(is_public=True)
+            user.school_groups()
+            .filter(is_public=True)
             .only("name")
             .order_by("tree_id", "lft")
         )
-        # Institutional roles are already exposed as public directory groups.
-        public_roles = list(user.institutional_roles.only("name").order_by("name"))
+        public_roles = list(user.current_roles().filter(is_public=True))
 
     return render(
         request,

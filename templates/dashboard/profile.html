@@ -100,6 +100,14 @@
         {% if teacher_profile and teacher_profile.employee_number %}
           <div><dt>Munkatársi azonosító</dt><dd>{{ teacher_profile.employee_number }}</dd></div>
         {% endif %}
+        {% if school_roles %}
+        <div>
+          <dt>Iskolai szerepkörök</dt>
+          <dd>
+            <div class="badges">{% for role in school_roles %}<span class="badge">{{ role.display_name }}</span>{% endfor %}</div>
+          </dd>
+        </div>
+        {% endif %}
         <div>
           <dt>Iskolai csoportok</dt>
           <dd>

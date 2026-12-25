@@ -11,6 +11,7 @@ from .models import (
     GroupMailboxAssociation,
     InstitutionalRole,
     ManualGroup,
+    RoleAssignment,
     SchoolClass,
     StudentProfile,
     Tagozat,
@@ -133,7 +134,16 @@ def _manual_directory_group(group):
         name=group.name,
         type_label="Kézi csoport",
         description=group.description,
-        members=_ordered_users(CustomUser.objects.filter(manual_groups=group)),
+        members=_ordered_users(
+            CustomUser.objects.filter(
+                Q(manual_groups=group)
+                | Q(
+                    pk__in=RoleAssignment.objects.current()
+                    .filter(role__group=group)
+                    .values("user_id")
+                )
+            ).distinct()
+        ),
         managers=managers,
         mailboxes=_mailboxes_for(key),
         is_public=group.is_public,
@@ -271,17 +281,22 @@ def directory_groups(query="", *, browsable_only=False):
             ]
         )
 
-    for role in InstitutionalRole.objects.prefetch_related("members"):
-        key = f"szerepkor-{role.slug}"
+    roles = InstitutionalRole.objects.select_related("group")
+    if browsable_only and not query:
+        roles = roles.filter(Q(group__isnull=True) | Q(group__is_public=True))
+    for role in roles:
+        key = role.directory_key
         result.append(
             DirectoryGroup(
                 key=key,
-                name=role.name,
-                type_label="Iskolai szerepkör",
+                name=role.display_name,
+                type_label="Csoportszerepkör" if role.group_id else "Iskolai szerepkör",
                 description=role.description,
-                members=_ordered_users(role.members.all()),
+                members=_ordered_users(role.current_holders()),
                 managers=(),
                 mailboxes=_mailboxes_for(key),
+                is_public=role.group.is_public if role.group_id else True,
+                parent_name=role.group.full_path if role.group_id else "",
             )
         )
 
@@ -329,7 +344,7 @@ def user_school_group_keys(user):
         for key, enabled in user.smart_groups.items()
         if enabled and key != "staff"
     }
-    for group in user.manual_groups.all():
+    for group in user.school_groups():
         keys.update(
             f"manual-{ancestor.slug}"
             for ancestor in group.get_ancestors(include_self=True)
@@ -371,7 +386,7 @@ def user_school_group_keys(user):
                 f"{slugify(school_class.section)}-helyettes"
             )
 
-    keys.update(f"szerepkor-{slug}" for slug in user.institutional_roles.values_list("slug", flat=True))
+    keys.update(role.directory_key for role in user.current_roles())
     return sorted(keys)
 
 

@@ -67,7 +67,7 @@
               <option value="{{ group.name }}">{{ group.name }}</option>
             {% endfor %}
             {% for role in institutional_roles %}
-              <option value="{{ role.name }}">{{ role.name }} · iskolai szerepkör</option>
+              <option value="{{ role.display_name }}">{{ role.display_name }} · iskolai szerepkör</option>
             {% endfor %}
           </select>
           <div class="fld signature-custom-title" id="signature-custom-title">

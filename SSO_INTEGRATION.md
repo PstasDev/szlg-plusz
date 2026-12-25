@@ -168,7 +168,10 @@ leave a group themselves. The directory also calculates membership from student
 profiles, class assignments, tagozat, szekció, and institutional roles.
 `school_groups` uses stable identifiers rather than display names: manual keys
 use `manual-<group-slug>`, class keys include the starting year and section (for
-example `osztaly-2023-f-diakok`), and role keys use the role slug. Store these
+example `osztaly-2023-f-diakok`), school role keys use `szerepkor-<role-slug>` and roles within a
+group use `szerepkor-<group-slug>:<role-slug>` (for example
+`szerepkor-studio:studiovezeto`). Holding a role in a group also counts as
+membership of that group while the role is in force. Store these
 keys exactly as returned; do not derive them from translated labels.
 Application owners can select group keys on their application's registration
 or edit page. If one or more keys are selected, at least one matching
