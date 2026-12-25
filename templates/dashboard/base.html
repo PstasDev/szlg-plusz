@@ -13,6 +13,14 @@
       }
     } catch (e) {}
   </script>
+  <script>
+    document.addEventListener("error", function (event) {
+      var image = event.target;
+      if (image.tagName === "IMG" && image.hasAttribute("data-avatar-image")) {
+        image.hidden = true;
+      }
+    }, true);
+  </script>
   <link rel="stylesheet" href="{% static 'css/theme.css' %}">
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
   <link rel="stylesheet" href="{% static 'vendor/cookieconsent/3.3.0/cookieconsent.css' %}">

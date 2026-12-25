@@ -1,5 +1,8 @@
 <span class="person">
-  <span class="initials" aria-hidden="true">{{ person.name|slice:":1"|upper }}</span>
+  <span class="avatar avatar-picture" aria-hidden="true">
+    <span class="avatar-initials">{{ person.name|slice:":1"|upper }}</span>
+    <img class="avatar-image" data-avatar-image src="{{ person.picture }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+  </span>
   <span class="person-text">
     {% if person.url %}<a href="{{ person.url }}">{{ person.name }}</a>{% else %}<strong>{{ person.name }}</strong>{% endif %}
     <small>{% if person.detail %}{{ person.detail }}{% if person.email %} · {% endif %}{% endif %}{{ person.email }}</small>

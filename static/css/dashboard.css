@@ -434,9 +434,9 @@ form > input[type="hidden"] + .fld { margin-top: 0; }
 .panel > p.muted:last-child { margin-bottom: 0; }
 .crumbs { margin: 0 0 -.75rem; color: var(--muted); font-size: .9rem; }
 .person { display: flex; align-items: center; gap: .75rem; min-width: 0; }
-.person .initials {
+.person .avatar {
   display: grid; place-items: center; flex: none; width: 2.2rem; height: 2.2rem;
-  border-radius: 50%; color: var(--accent); background: var(--tint); font-weight: 600;
+  border-radius: 50%; color: var(--on-primary); background: var(--primary); font-weight: 600;
 }
 .person-text { display: grid; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
 .person-text a, .person-text strong { font-weight: 500; }

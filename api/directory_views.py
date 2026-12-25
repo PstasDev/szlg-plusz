@@ -48,6 +48,7 @@ from .models import (
     RoleAssignment,
     SchoolClass,
     StudentProfile,
+    remember_school_domain,
 )
 
 MIN_QUERY_LENGTH = 2
@@ -105,6 +106,12 @@ def _by_name(users):
 
 def person_rows(users, viewer):
     """What a viewer may see of people in lists; outside addresses are staff-only."""
+    # Pictures depend on the school domain, which would be read again for everyone.
+    with remember_school_domain():
+        return _person_rows(users, viewer)
+
+
+def _person_rows(users, viewer):
     suffix = school_domain_suffix()
     staff = is_directory_staff(viewer)
     rows = []
@@ -123,6 +130,7 @@ def person_rows(users, viewer):
                 or (user.email if staff or at_school else "Külsős fiók"),
                 "email": user.email if staff or at_school else "",
                 "detail": detail,
+                "picture": user.profile_picture,
                 "url": (
                     reverse("directory-person", args=[user.pk])
                     if user.is_active and (staff or at_school)
@@ -186,7 +194,7 @@ def people_suggestions(request):
     if len(query) >= MIN_QUERY_LENGTH:
         found = people_queryset(request.user, query).filter(is_group_mailbox=False)
         people = [
-            {key: row[key] for key in ("email", "name", "detail")}
+            {key: row[key] for key in ("email", "name", "detail", "picture")}
             for row in person_rows(_by_name(found)[:MAX_SUGGESTIONS], request.user)
         ]
     response = JsonResponse({"people": people})
