@@ -1,19 +1,26 @@
 (function () {
   var root = document.documentElement;
 
-  var toggle = document.getElementById("theme-toggle");
-  if (toggle) {
-    var label = function () {
-      toggle.textContent = root.getAttribute("data-theme") === "light" ? "Sötét mód" : "Világos mód";
-    };
-    label();
+  var toggles = document.querySelectorAll("#theme-toggle, [data-theme-toggle]");
+  var label = function () {
+    var text = root.getAttribute("data-theme") === "light" ? "Sötét mód" : "Világos mód";
+    toggles.forEach(function (toggle) { toggle.textContent = text; });
+  };
+  label();
+  toggles.forEach(function (toggle) {
     toggle.addEventListener("click", function () {
       var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
       root.setAttribute("data-theme", next);
       try { localStorage.setItem("szlg-theme", next); } catch (e) {}
       label();
     });
-  }
+  });
+
+  document.querySelectorAll(".portal-menu").forEach(function (menu) {
+    menu.addEventListener("click", function (event) {
+      if (event.target.closest("a")) menu.open = false;
+    });
+  });
 
   document.addEventListener("submit", function (event) {
     var message = event.target.getAttribute("data-confirm");

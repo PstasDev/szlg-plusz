@@ -1,0 +1,4 @@
+{% with current=request.resolver_match.url_name|default:"" %}<a href="{% url 'home' %}#mi-az-szlg-plusz">Mi az az SZLG+?</a>
+<a href="{% url 'supported-applications' %}"{% if current == "supported-applications" %} aria-current="page"{% endif %}>Alkalmazások</a>
+<a href="{% url 'developers' %}"{% if current == "developers" %} aria-current="page"{% endif %}>Fejlesztőknek</a>
+<a href="{% url 'docs' %}"{% if current|slice:":4" == "docs" %} aria-current="page"{% endif %}>Dokumentáció</a>{% endwith %}
