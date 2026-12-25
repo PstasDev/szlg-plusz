@@ -149,8 +149,21 @@ class DirectorySearchTests(DirectoryUITestCase):
                 "email": self.student.email,
                 "name": "Minta Éva",
                 "detail": self.student.student_profile.osztaly,
+                "picture": self.student.profile_picture,
             },
         )
+
+    def test_lists_show_the_persons_own_picture(self):
+        CustomUser.objects.filter(pk=self.student.pk).update(
+            profile_picture_allowed=True, profile_picture_url="https://example.org/eva.png"
+        )
+        for name, args, query in (
+            ("directory", (), {"q": "eva"}),
+            ("group-detail", ("manual-studio",), {}),
+        ):
+            with self.subTest(name):
+                response = self.get(self.other, name, *args, **query)
+                self.assertContains(response, 'src="https://example.org/eva.png"')
 
     def test_unlisted_membership_is_shown_only_to_the_groups_people(self):
         self.role.assignments.create(user=self.student)

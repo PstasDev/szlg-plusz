@@ -16,14 +16,23 @@
     option.setAttribute("aria-selected", "false");
     option.dataset.email = person.email;
     var row = element("span", "person");
-    var initials = element("span", "initials", person.name.slice(0, 1).toUpperCase());
-    initials.setAttribute("aria-hidden", "true");
+    var avatar = element("span", "avatar avatar-picture");
+    avatar.setAttribute("aria-hidden", "true");
+    var picture = element("img", "avatar-image");
+    picture.setAttribute("data-avatar-image", "");
+    picture.alt = "";
+    picture.referrerPolicy = "no-referrer";
+    picture.src = person.picture;
+    avatar.append(
+      element("span", "avatar-initials", person.name.slice(0, 1).toUpperCase()),
+      picture
+    );
     var text = element("span", "person-text");
     text.append(
       element("strong", "", person.name),
       element("small", "", [person.detail, person.email].filter(Boolean).join(" · "))
     );
-    row.append(initials, text);
+    row.append(avatar, text);
     option.append(row);
     return option;
   }
