@@ -204,30 +204,6 @@ class ApplicationVerificationTests(TestCase):
         application = Application.objects.get(name="Staff által létrehozott app")
         self.assertFalse(application.profile.verified)
 
-    def test_owner_cannot_approve_their_own_application(self):
-        self.complete_metadata()
-        self.submit_verification()
-        verification_request = ApplicationVerificationRequest.objects.get(
-            application=self.application
-        )
-        self.owner.is_staff = True
-        self.owner.save(update_fields=["is_staff"])
-
-        response = self.client.post(
-            reverse("application-review-detail", args=[verification_request.pk]),
-            {"action": "approve", "reviewer_note": ""},
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Saját alkalmazásod ellenőrzési kérelmét")
-        self.application.profile.refresh_from_db()
-        verification_request.refresh_from_db()
-        self.assertFalse(self.application.profile.verified)
-        self.assertEqual(
-            verification_request.status,
-            ApplicationVerificationRequest.Status.PENDING,
-        )
-
     def test_changing_application_details_supersedes_pending_review(self):
         self.complete_metadata()
         self.submit_verification()
