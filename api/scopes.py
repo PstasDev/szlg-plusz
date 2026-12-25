@@ -29,7 +29,7 @@ SCOPE_DETAILS = {
     "groups": {
         "title": "Iskolai csoportok és szerepek",
         "description": (
-            "A számított iskolai szerepeid, a címtárban szereplő csoporttagságaid, "
+            "A számított iskolai szerepeid, a betöltött szerepköreid, a címtárban szereplő csoporttagságaid, "
             "és az alkalmazáshoz beállított csoportkövetelmény teljesülése. "
             "Az SZLG+ adminisztrációs jogosultságaid nem kerülnek át."
         ),

@@ -177,7 +177,7 @@ DOCS = {
                     "openid: stabil, alkalmazásonkénti user-azonosító sub formában.",
                     "profile: név, keresztnév, vezetéknév, születési dátum és profilkép-URL (egyedi kép vagy automatikus DiceBear-helyettesítő).",
                     "email: e-mail-cím és email_verified; phone: telefonszám.",
-                    "groups: smart_groups, manual_groups, school_groups, application_required_groups és application_group_access.",
+                    "groups: smart_groups, manual_groups, school_groups, school_roles, application_required_groups és application_group_access.",
                     "A smart_groups közé tartozhat a student, teacher, staff, part_time_student és további fióktípus-jelző. A Django adminisztrációs jogosultsági csoportokat az SZLG+ nem küldi ki.",
                 ],
                 "claims": [
@@ -198,6 +198,7 @@ DOCS = {
                     {"scope": "groups", "claim": "smart_groups", "type": "object<string, boolean>", "details": "A következő kártyákon felsorolt hét számított jelző; az értékek false esetén is szerepelnek."},
                     {"scope": "groups", "claim": "manual_groups", "type": "array<string>", "details": "Rendezett, egyedi, hierarchikus kézi csoportútvonalak slugokból; csoporttagság nélkül üres tömb."},
                     {"scope": "groups", "claim": "school_groups", "type": "array<string>", "details": "Stabil címtárcsoport-azonosítók: kézi, automatikus, tagozat-, szekció-, osztály- és iskolai szerepkörcsoportok."},
+                    {"scope": "groups", "claim": "school_roles", "type": "array<object>", "details": "A felhasználó jelenleg betöltött szerepkörei: key, name és group (a csoport kulcsa, iskolai szerepkörnél null)."},
                     {"scope": "groups", "claim": "application_required_groups", "type": "array<string>", "details": "Az alkalmazás tulajdonosa által kiválasztott csoportazonosítók; legalább egy tagság szükséges, ha a lista nem üres."},
                     {"scope": "groups", "claim": "application_group_access", "type": "boolean", "details": "True, ha nincs csoportkövetelmény vagy a felhasználó legalább egy kiválasztott csoport tagja. Az alkalmazásnak ezt ellenőriznie kell."},
                 ],
@@ -295,6 +296,23 @@ DOCS = {
                     "Futtasd a Django teszteket, majd próbálj bejelentkezni: ellenőrizd a consent oldalt, a callbacket és a saját session létrejöttét.",
                     "Ellenőrizd, hogy a sub tartós fiókkulcs, az opcionális adatok hiányozhatnak, a smart_groups értékei booleanok, a manual_groups elemei pedig teljes slug útvonalak.",
                     "Hibás state, redirect_uri, kliensjelszó vagy lejárt kód esetén ne hozz létre bejelentkezett sessiont. Élesben kezelj OAuth-hibát felhasználóbarát módon, de ne naplózz tokent, authorization code-ot vagy titkot.",
+                ],
+            },
+            {
+                "title": "Közérdekű szerepkörök lekérése",
+                "paragraphs": [
+                    "Az alkalmazásod felhasználói engedély és belépett felhasználó nélkül is lekérheti, ki tölt be egy közérdekű szerepkört, például ki az intézményvezető. Azt, hogy mi közérdekű, az SZLG+ munkatársai jelölik. A válasz a betöltő nevét és iskolai e-mail-címét tartalmazza, a csoport többi tagját soha.",
+                    "Az összes szerepkör: GET /api/v1/roles/ (egy csoporté: ?group=<csoport slugja>). Egy szerepkör: GET /api/v1/roles/<kulcs>/. Bizalmas kliens HTTP Basic hitelesítéssel, a kliensazonosítójával és titkával kérdez, kizárólag szerveroldalról. Nyilvános kliens egy belépett felhasználó hozzáférési tokenjét küldi Bearer tokenként, bármilyen scope-pal.",
+                ],
+                "code_blocks": [
+                    {"title": "Lekérés szerveroldalról", "code": "curl --user \"$CLIENT_ID:$CLIENT_SECRET\" \\\n  https://sso.szlg.info/api/v1/roles/szerepkor-intezmenyvezeto/"},
+                    {"title": "Válasz", "code": "{\n  \"key\": \"szerepkor-intezmenyvezeto\",\n  \"name\": \"Intézményvezető\",\n  \"description\": \"\",\n  \"group\": null,\n  \"holders\": [\n    {\"name\": \"Minta Anna\", \"email\": \"minta.anna@szlgbp.hu\"}\n  ]\n}"},
+                ],
+                "bullets": [
+                    "A holders üres, ha a szerepkör betöltetlen, és több személyt is tartalmazhat. Az email null, ha a betöltőnek nincs iskolai címe.",
+                    "Tárold a választ öt percig. Hitelesítő adatonként percenként 120 kérés engedélyezett, utána 429 a válasz.",
+                    "Hibás vagy hiányzó hitelesítésre 401, ismeretlen vagy nem közérdekű szerepkörre 404 a válasz.",
+                    "Böngészős alkalmazás eredetét (origin) az SZLG+ üzemeltetőjének engedélyeznie kell.",
                 ],
             },
             {

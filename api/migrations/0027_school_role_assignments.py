@@ -112,7 +112,7 @@ class Migration(migrations.Migration):
             name="is_public",
             field=models.BooleanField(
                 default=False,
-                help_text="A betöltő neve és szerepköre nyilvános: megjelenik a digitális névjegyén. A csoport többi tagjára nem vonatkozik.",
+                help_text="A betöltő neve, szerepköre és iskolai e-mail-címe nyilvános: megjelenik a digitális névjegyén, és bármelyik csatlakozó alkalmazás lekérheti. A csoport többi tagjára nem vonatkozik.",
                 verbose_name="közérdekű",
             ),
         ),

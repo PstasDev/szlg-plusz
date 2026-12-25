@@ -7,6 +7,7 @@ from api import application_review_views
 from api import email_signature_views
 from api import portal_views
 from api import registration_views
+from api import role_api
 from api import school_account_views
 from api import student_profile_views
 from api import user_import_views
@@ -229,6 +230,12 @@ urlpatterns = [
         "account/passkeys/<int:passkey_id>/delete/",
         passkey_delete,
         name="passkey-delete",
+    ),
+    path("api/v1/roles/", role_api.PublicRoleListView.as_view(), name="api-role-list"),
+    path(
+        "api/v1/roles/<str:key>/",
+        role_api.PublicRoleDetailView.as_view(),
+        name="api-role-detail",
     ),
     path("o/", include("szlg_plusz.oidc_urls", namespace="oauth2_provider")),
     path("", include("statichandler.urls")),

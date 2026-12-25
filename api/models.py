@@ -775,7 +775,8 @@ class InstitutionalRole(models.Model):
         "közérdekű",
         default=False,
         help_text=(
-            "A betöltő neve és szerepköre nyilvános: megjelenik a digitális névjegyén. "
+            "A betöltő neve, szerepköre és iskolai e-mail-címe nyilvános: megjelenik a "
+            "digitális névjegyén, és bármelyik csatlakozó alkalmazás lekérheti. "
             "A csoport többi tagjára nem vonatkozik."
         ),
     )
