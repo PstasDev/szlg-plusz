@@ -20,12 +20,14 @@
     </form>
     <details class="fold">
       <summary>Több tag egyszerre</summary>
+<div class="fold-body">
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="action" value="add-members">
         {% include "partials/form_fields.html" with form=people_form %}
         <div class="form-actions"><button type="submit" class="btn sm">Mind hozzáadása</button></div>
       </form>
+</div>
     </details>
     {% if members %}
       {% include "partials/removable_people.html" with people=members action="remove-member" confirm="" %}

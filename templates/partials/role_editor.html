@@ -1,6 +1,6 @@
 {% for row in role_rows %}
   <article class="role-row">
-    <div class="row">
+    <div class="role-head">
       <div>
         <h3>{{ row.role.name }}</h3>
         {% if row.role.description %}<p class="muted">{{ row.role.description }}</p>{% endif %}
@@ -11,7 +11,7 @@
       </div>
     </div>
     {% if row.active %}
-      <ul class="items">
+      <ul class="items role-holders">
         {% for item in row.active %}
           <li>
             <div>
@@ -42,6 +42,7 @@
     {% endif %}
     <details class="fold">
       <summary>Új betöltő</summary>
+<div class="fold-body">
       {% if row.role.is_public %}<p class="flash info">Közérdekű szerepkör: a betöltő nevét és iskolai e-mail-címét bármelyik csatlakozó alkalmazás lekérheti.</p>{% endif %}
       <form method="post">
         {% csrf_token %}
@@ -50,10 +51,12 @@
         <div class="field-row">{% include "partials/form_fields.html" with form=row.assign_form %}</div>
         <div class="form-actions"><button type="submit" class="btn sm">Hozzárendelés</button></div>
       </form>
+</div>
     </details>
     {% if row.editable %}
       <details class="fold">
         <summary>Szerkesztés</summary>
+<div class="fold-body">
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="action" value="edit-role">
@@ -69,26 +72,31 @@
             <button type="submit" class="btn text sm">Szerepkör törlése</button>
           </form>
         {% endif %}
+</div>
       </details>
     {% endif %}
     {% if row.past %}
       <details class="fold">
         <summary>Korábbi betöltők ({{ row.past|length }})</summary>
+<div class="fold-body">
         <ul class="items">
           {% for item in row.past %}<li><span>{{ item.person.name }}</span><span class="muted">{{ item.assignment.starts_on|date:"Y. m. d."|default:"?" }} – {{ item.assignment.ends_on|date:"Y. m. d." }}</span></li>{% endfor %}
         </ul>
+</div>
       </details>
     {% endif %}
   </article>
 {% empty %}
   <p class="empty">Még nincs szerepkör.</p>
 {% endfor %}
-<details class="fold new-role">
+<details class="fold">
   <summary>Új szerepkör</summary>
+<div class="fold-body">
   <form method="post">
     {% csrf_token %}
     <input type="hidden" name="action" value="create-role">
     {% include "partials/form_fields.html" with form=new_role_form %}
     <div class="form-actions"><button type="submit" class="btn sm">Szerepkör létrehozása</button></div>
   </form>
+</div>
 </details>

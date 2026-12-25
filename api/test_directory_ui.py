@@ -143,8 +143,14 @@ class DirectorySearchTests(DirectoryUITestCase):
     def test_suggestions(self):
         response = self.get(self.other, "people-suggestions", q="eva")
         [person] = response.json()["people"]
-        self.assertEqual(person["email"], self.student.email)
-        self.assertTrue(person["label"].startswith("Minta Éva · "))
+        self.assertEqual(
+            person,
+            {
+                "email": self.student.email,
+                "name": "Minta Éva",
+                "detail": self.student.student_profile.osztaly,
+            },
+        )
 
     def test_unlisted_membership_is_shown_only_to_the_groups_people(self):
         self.role.assignments.create(user=self.student)

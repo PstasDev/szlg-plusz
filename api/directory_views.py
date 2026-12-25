@@ -186,10 +186,7 @@ def people_suggestions(request):
     if len(query) >= MIN_QUERY_LENGTH:
         found = people_queryset(request.user, query).filter(is_group_mailbox=False)
         people = [
-            {
-                "email": row["email"],
-                "label": " · ".join(filter(None, (row["name"], row["detail"]))),
-            }
+            {key: row[key] for key in ("email", "name", "detail")}
             for row in person_rows(_by_name(found)[:MAX_SUGGESTIONS], request.user)
         ]
     response = JsonResponse({"people": people})

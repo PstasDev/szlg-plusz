@@ -9,6 +9,7 @@
   </div>
 
   <form class="search-bar" method="get" role="search">
+    {% include "partials/icon.html" with name="search" %}
     <input type="search" name="q" value="{{ query }}" minlength="2" aria-label="Név vagy e-mail-cím" placeholder="Név vagy e-mail-cím"{% if not query %} autofocus{% endif %}>
     <button type="submit" class="btn">Keresés</button>
   </form>
