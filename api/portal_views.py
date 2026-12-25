@@ -38,8 +38,8 @@ DOCS = {
                 "title": "Címtár és csoportok",
                 "paragraphs": [
                     "A Dashboard Címtár oldalán név vagy e-mail-cím alapján kereshetsz az iskola tagjai között. Normál felhasználóként a keresés a Globális beállításokban megadott iskolai e-mail-domainre korlátozódik; staff és admin fiókkal a teljes felhasználói állomány kereshető. A találat a teljes nevet, az osztályt, a tagozatot és az e-mail-címet mutatja.",
-                    "A csoportos postafiókok külön, a személytalálatok után jelennek meg. Az adatlapjuk jelzi, hogy ilyen fiókról van szó, és megmutatja a hozzájuk kapcsolt címtárcsoportokat. A csoportok oldalán megtekintheted a csoport nevét, leírását, kezelőit, tagjait és a kapcsolt postafiókokat.",
-                    "Bármelyik bejelentkezett felhasználó létrehozhat kézi csoportot. Az új csoport alapból nem közérdekű, ezért nem jelenik meg a böngészhető listában; kereséssel ettől még megtalálható. Csoporthoz önállóan csatlakozni nem lehet: a létrehozó és a többi csoportkezelő állítja be a tagságot.",
+                    "A csoportos postafiókok külön, a személytalálatok után jelennek meg. Az adatlapjuk jelzi, hogy ilyen fiókról van szó, és megmutatja a hozzájuk kapcsolt címtárcsoportokat. A Csoportok oldalon az adatlap tetején a vezetők és szerepkörök, alattuk a tagok, a kezelők és a kapcsolt postafiókok láthatók.",
+                    "Bármelyik iskolai fiókkal létrehozhatsz kézi csoportot. Az új csoport alapból nem közérdekű, ezért nem jelenik meg a böngészhető listában; kereséssel ettől még megtalálható. Csoporthoz önállóan csatlakozni nem lehet: a létrehozó és a többi csoportkezelő a csoport Kezelés oldalán állítja be a tagokat és a szerepköröket (például Stúdióvezető). Egy szerepkörhöz kezdő és utolsó nap is megadható.",
                     "A csoport adatlapján az E-mail-vázlat gomb Gmail-levélírást nyit, a csoporttagok címeivel a Címzett mezőben. A levél nem küldődik el automatikusan, de a címzettek egymás e-mail-címét látják. Nagyon nagy csoportnál másold ki a címzettlistát: a Gmail deep link URL-je nem korlátlan hosszúságú.",
                 ],
             },
@@ -83,13 +83,13 @@ DOCS = {
             {
                 "title": "Fiókok, csoporttagságok és profilok",
                 "paragraphs": [
-                    "A Dashboard Címtár teendők felületén a staff/admin felhasználó kezelheti az iskolai szerepköröket, osztályokat és csoportos postafiókokat. A felhasználói adatlap adminisztrációs jogosultsági körei továbbra is különállnak az iskolai csoportoktól: Django Groups vagy user permission nem ad automatikusan iskolai csoporttagságot, és az iskolai szerepkörök sem adnak SZLG+ adminjogot.",
-                    "A kézi csoport kezelői az adatlapról módosíthatják a leírást, a közérdekű jelzőt, a tagokat és további kezelőket. A tagok nem csatlakozhatnak vagy léphetnek ki önállóan. A szülőcsoport kiválasztásával hierarchiát lehet létrehozni; az OIDC kompatibilitás érdekében a kézi csoport slugját csak indokolt esetben változtasd.",
+                    "A Dashboard Címtár kezelése felületén a staff/admin felhasználó kezelheti az iskolai szerepköröket, osztályokat és csoportos postafiókokat. A felhasználói adatlap adminisztrációs jogosultsági körei továbbra is különállnak az iskolai csoportoktól: Django Groups vagy user permission nem ad automatikusan iskolai csoporttagságot, és az iskolai szerepkörök sem adnak SZLG+ adminjogot.",
+                    "A kézi csoport kezelői a Kezelés oldalon módosíthatják a nevet, a leírást, a tagokat, a szerepköröket és a további kezelőket. Csoportot vagy szerepkört közérdekűvé csak staff vagy admin tehet, és a közérdekű szerepkör adatait is csak ők módosíthatják; a betöltőjét a csoportkezelő is megadhatja. A tagok nem csatlakozhatnak vagy léphetnek ki önállóan. A szülőcsoport kiválasztásával hierarchiát lehet létrehozni; az OIDC kompatibilitás érdekében a kézi csoport slugját csak indokolt esetben változtasd.",
                     "A SmartGroup számított szerepjelzés; a tagozat-, szekció- és osztálycsoportok tagsága profiladatokból származik. Az osztályhoz az iskola külön osztályfőnök- és osztályfőnök-helyettes-csoportot képez. Az intézményi szerepkörök (például intézményvezető) betöltőit a címtár beállításainál kell rögzíteni.",
                 ],
                 "bullets": [
-                    "A Közérdekű jelző csak a böngészhető csoportlistában való megjelenést szabályozza; nem hozzáférés-védelem.",
-                    "A csoportos postafiókot explicit módon jelöld meg a fiók adatlapján, majd a Címtár teendők felületén kapcsold egy vagy több címtárcsoporthoz.",
+                    "A csoport Közérdekű jelzője csak a böngészhető csoportlistában való megjelenést szabályozza; nem hozzáférés-védelem. A szerepkör Közérdekű jelzője viszont a betöltő nevét és iskolai e-mail-címét minden csatlakozó alkalmazás számára lekérhetővé teszi.",
+                    "A csoportos postafiókot explicit módon jelöld meg a fiók adatlapján, majd a Címtár kezelése felületén kapcsold egy vagy több címtárcsoporthoz.",
                     "Az SZLG+ jogosultsági körök (Django Groups) nem kerülnek az ID token csoportclaimjeibe.",
                     "Fiók letiltásakor állítsd az aktív állapotot kikapcsoltra a törlés helyett; a jelkulcsos belépés is letiltott lesz.",
                 ],
@@ -98,7 +98,7 @@ DOCS = {
                 "title": "Iskolai szerepkörök és adminisztrátori teendők",
                 "paragraphs": [
                     "Az osztályokat a diákprofilok kezdési éve és szekciója alapján automatikusan rögzíti a címtár; adminisztrátor üres vagy jövőbeli osztályt is felvehet. Minden osztályhoz külön diák-, osztályfőnök- és osztályfőnök-helyettes-csoport tartozik. A tanári hozzárendelésekből képzett csoporttagságot nem a Django jogosultsági körök határozzák meg.",
-                    "A Címtár teendők oldalon a hiányzó kötelező intézményi szerepkörök, osztályfőnökök, helyettesek és csoportos postafiók-kapcsolatok jelennek meg. Itt új intézményi szerepkört is létrehozhatsz és betöltőket rendelhetsz hozzá. A kezdeti kötelező szerepkörök: intézményvezető és intézményvezető-helyettes.",
+                    "A Címtár kezelése oldalon a hiányzó kötelező intézményi szerepkörök, osztályfőnökök, helyettesek és csoportos postafiók-kapcsolatok jelennek meg. Itt új intézményi szerepkört is létrehozhatsz és betöltőket rendelhetsz hozzá. A kezdeti kötelező szerepkörök: intézményvezető és intézményvezető-helyettes.",
                     "A Globális beállítások iskolai domainje határozza meg, hogy normál felhasználó milyen személyeket kereshet és adhat hozzá egy kézi csoporthoz. Staff és admin fiók bármely aktív felhasználói fiókot kiválaszthat.",
                     "Az Alkalmazásaim felületen az alkalmazás tulajdonosa kiválaszthatja a saját appjához szükséges iskolai csoportokat. Ha több csoport van kiválasztva, bármelyik kiválasztott tagság elegendő; az alkalmazásnak az ID token application_group_access claimjét kell ellenőriznie. Ez app-specifikus beállítás, nem SZLG+ adminisztrációs jogosultság.",
                 ],

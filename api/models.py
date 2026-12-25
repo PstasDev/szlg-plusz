@@ -1,6 +1,8 @@
 import datetime
 import re
 import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 from urllib.parse import urlencode
 
 from django.contrib.auth.base_user import BaseUserManager
@@ -1535,6 +1537,22 @@ class GlobalConfig(SingletonModel):
         return "Globális beállítások"
 
 
+_school_domain_memo = ContextVar("school_domain_memo", default=None)
+
+
+@contextmanager
+def remember_school_domain():
+    """Read the configured school domain once while many accounts are evaluated."""
+    token = _school_domain_memo.set(get_school_domain())
+    try:
+        yield
+    finally:
+        _school_domain_memo.reset(token)
+
+
 def get_school_domain() -> str:
+    remembered = _school_domain_memo.get()
+    if remembered is not None:
+        return remembered
     config = GlobalConfig.objects.only("school_domain").first()
     return config.school_domain if config and config.school_domain else "@szlgbp.hu"

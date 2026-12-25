@@ -1,0 +1,7 @@
+{% if page.paginator.num_pages > 1 %}
+  <nav class="form-actions" aria-label="Lapozás">
+    {% if page.has_previous %}<a class="btn outline sm" href="?page={{ page.previous_page_number }}#tagok">Előző</a>{% endif %}
+    <span class="muted">{{ page.number }}. oldal, összesen {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn outline sm" href="?page={{ page.next_page_number }}#tagok">Következő</a>{% endif %}
+  </nav>
+{% endif %}

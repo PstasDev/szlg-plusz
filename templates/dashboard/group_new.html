@@ -1,0 +1,25 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Új csoport{% endblock %}
+{% block content %}
+  <p class="crumbs"><a href="{% url 'groups' %}">Csoportok</a></p>
+  <div class="page-head">
+    <div>
+      <h1>Új csoport</h1>
+      <p class="muted">Te leszel a csoport kezelője. A tagokat a létrehozás után adhatod hozzá.</p>
+    </div>
+  </div>
+  <section class="panel">
+    {% if limit_reached %}
+      <p class="empty">Elérted a létrehozható csoportok maximumát.</p>
+    {% else %}
+      <form method="post">
+        {% csrf_token %}
+        {% include "partials/form_fields.html" %}
+        <div class="form-actions">
+          <button type="submit" class="btn">Létrehozás</button>
+          <a class="btn outline" href="{% url 'groups' %}">Mégse</a>
+        </div>
+      </form>
+    {% endif %}
+  </section>
+{% endblock %}

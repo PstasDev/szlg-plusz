@@ -1,0 +1,52 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Címtár{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Címtár</h1>
+      <p class="muted">Keresd meg az iskola diákjait, tanárait és munkatársait.</p>
+    </div>
+  </div>
+
+  <form class="search-bar" method="get" role="search">
+    <input type="search" name="q" value="{{ query }}" minlength="2" aria-label="Név vagy e-mail-cím" placeholder="Név vagy e-mail-cím"{% if not query %} autofocus{% endif %}>
+    <button type="submit" class="btn">Keresés</button>
+  </form>
+
+  {% if searched %}
+    <section class="panel">
+      <h2>Személyek</h2>
+      {% if truncated %}<p class="muted">Az első {{ max_results }} találat látszik. Pontosítsd a keresést, ha nincs köztük, akit keresel.</p>{% endif %}
+      {% if people %}
+        <ul class="items">{% for person in people %}<li>{% include "partials/person.html" %}</li>{% endfor %}</ul>
+      {% else %}
+        <p class="empty">Nincs találat erre: „{{ query }}”.</p>
+      {% endif %}
+    </section>
+    {% if mailboxes %}
+      <section class="panel">
+        <h2>Csoportos postafiókok</h2>
+        <ul class="items">
+          {% for mailbox in mailboxes %}
+            <li><a href="{% url 'directory-person' mailbox.pk %}">{{ mailbox.email }}</a>{% if mailbox.get_full_name %}<span class="muted">{{ mailbox.get_full_name }}</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+  {% else %}
+    {% if query %}<p class="flash info" role="status">Legalább két karaktert írj be.</p>{% endif %}
+    {% if public_roles %}
+      <section class="panel">
+        <h2>Az iskola vezetése és közérdekű szerepkörei</h2>
+        <dl class="data">
+          {% for item in public_roles %}
+            <div>
+              <dt>{{ item.role.name }}</dt>
+              <dd class="people-stack">{% for person in item.holders %}{% include "partials/person.html" %}{% empty %}<span class="muted">Jelenleg nincs megadva</span>{% endfor %}</dd>
+            </div>
+          {% endfor %}
+        </dl>
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}

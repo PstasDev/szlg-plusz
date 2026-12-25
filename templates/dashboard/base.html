@@ -78,12 +78,19 @@
   <div class="layout">
     <nav class="sidenav" aria-label="Főmenü">
       <a href="{% url 'dashboard' %}"{% if section == "profile" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="user" %}Profil</a>
+      {% if can_access_school_features %}
+        <a href="{% url 'directory' %}"{% if section == "directory" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="search" %}Címtár</a>
+        <a href="{% url 'groups' %}"{% if section == "groups" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="users" %}Csoportok</a>
+      {% endif %}
       {% if request.user.has_school_domain_email %}<a href="{% url 'email-signature' %}"{% if section == "email-signature" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="signature" %}E-mail aláírás</a>{% endif %}
       <a href="{% url 'security' %}"{% if section == "security" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="lock" %}Biztonság</a>
       <a href="{% url 'applications' %}"{% if section == "applications" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="grid" %}Alkalmazásaim</a>
       <a href="{% url 'grants' %}"{% if section == "grants" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="link" %}Engedélyek</a>
       <button type="button" class="szlg-cookie-settings" data-szlg-cookie-settings hidden>Süti-beállítások</button>
       {% if request.user.is_superuser or request.user.is_staff %}<div class="sep"></div>{% endif %}
+      {% if request.user.is_superuser or request.user.is_staff %}
+        <a href="{% url 'directory-manage' %}"{% if section == "directory-manage" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="users" %}Címtár kezelése</a>
+      {% endif %}
       {% if request.user.is_superuser %}
         <a href="{% url 'user-import' %}"{% if section == "user-import" %} aria-current="page"{% endif %}>{% include "partials/icon.html" with name="users" %}Felhasználó-import</a>
       {% endif %}

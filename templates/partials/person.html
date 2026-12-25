@@ -1,0 +1,7 @@
+<span class="person">
+  <span class="initials" aria-hidden="true">{{ person.name|slice:":1"|upper }}</span>
+  <span class="person-text">
+    {% if person.url %}<a href="{{ person.url }}">{{ person.name }}</a>{% else %}<strong>{{ person.name }}</strong>{% endif %}
+    <small>{% if person.detail %}{{ person.detail }}{% if person.email %} · {% endif %}{% endif %}{{ person.email }}</small>
+  </span>
+</span>

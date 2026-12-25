@@ -1,0 +1,65 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ group.name }}{% endblock %}
+{% block content %}
+  <p class="crumbs"><a href="{% url 'groups' %}">Csoportok</a>{% if group.manual_group.parent %} / <a href="{% url 'group-detail' group.manual_group.parent.directory_key %}">{{ group.manual_group.parent.name }}</a>{% elif group.role.group %} / <a href="{% url 'group-detail' group.role.group.directory_key %}">{{ group.role.group.name }}</a>{% endif %}</p>
+  <div class="page-head">
+    <div>
+      <h1>{{ group.name }}</h1>
+      <div class="badges head-badges">
+        <span class="badge">{{ group.type_label }}</span>
+        {% if group.role.is_public %}<span class="badge ok">Közérdekű</span>{% endif %}
+        {% if group.manual_group and not group.is_public %}<span class="badge">Nem listázott</span>{% endif %}
+      </div>
+      {% if group.description %}<p class="muted">{{ group.description|linebreaksbr }}</p>{% endif %}
+    </div>
+    {% if can_manage %}<a class="btn" href="{% url 'group-manage' group.key %}">Kezelés</a>{% endif %}
+    {% if can_manage_class %}<a class="btn" href="{% url 'class-manage' group.school_class.pk %}">Tanárok beállítása</a>{% endif %}
+  </div>
+
+  {% if leaders %}
+    <section class="panel highlight">
+      <h2>Vezetők és szerepkörök</h2>
+      <dl class="data">
+        {% for leader in leaders %}
+          <div>
+            <dt>{{ leader.title }}</dt>
+            <dd class="people-stack">{% for person in leader.holders %}{% include "partials/person.html" %}{% endfor %}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+    </section>
+  {% endif %}
+
+  <section class="panel" id="tagok">
+    <h2>{% if group.role %}Betöltők{% else %}Tagok{% endif %} ({{ page.paginator.count }})</h2>
+    {% if members %}
+      <ul class="items">{% for person in members %}<li>{% include "partials/person.html" %}</li>{% endfor %}</ul>
+      {% include "partials/pagination.html" %}
+    {% else %}
+      <p class="empty">{% if group.role %}A szerepkör jelenleg betöltetlen.{% else %}A csoportnak még nincs tagja.{% endif %}</p>
+    {% endif %}
+  </section>
+
+  {% if recipients %}
+    <section class="panel">
+      <h2>Levél a csoportnak</h2>
+      <p class="muted">A címzettek látni fogják egymás e-mail-címét.</p>
+      <div class="copy">
+        <input id="group-recipients" type="text" value="{{ recipients }}" readonly aria-label="Címzettek">
+        <button type="button" class="btn outline" data-copy="group-recipients">Másolás</button>
+      </div>
+      {% if gmail_url %}<div class="form-actions"><a class="btn outline sm" href="{{ gmail_url }}" target="_blank" rel="noopener noreferrer">E-mail-vázlat a Gmailben</a></div>{% endif %}
+    </section>
+  {% endif %}
+
+  {% if children or managers or mailboxes %}
+    <section class="panel">
+      <h2>Kapcsolódó</h2>
+      <dl class="data">
+        {% if children %}<div><dt>Alcsoportok</dt><dd><div class="badges">{% for child in children %}<a class="badge" href="{% url 'group-detail' child.directory_key %}">{{ child.name }}</a>{% endfor %}</div></dd></div>{% endif %}
+        {% if mailboxes %}<div><dt>Csoportos postafiók</dt><dd>{% for mailbox in mailboxes %}<div><a href="mailto:{{ mailbox.email }}">{{ mailbox.email }}</a></div>{% endfor %}</dd></div>{% endif %}
+        {% if managers %}<div><dt>Csoportkezelők</dt><dd class="people-stack">{% for person in managers %}{% include "partials/person.html" %}{% endfor %}</dd></div>{% endif %}
+      </dl>
+    </section>
+  {% endif %}
+{% endblock %}

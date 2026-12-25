@@ -104,7 +104,7 @@
         <div>
           <dt>Iskolai szerepkörök</dt>
           <dd>
-            <div class="badges">{% for role in school_roles %}<span class="badge">{{ role.display_name }}</span>{% endfor %}</div>
+            <div class="badges">{% for role in school_roles %}{% if can_access_school_features %}<a class="badge" href="{% url 'group-detail' role.directory_key %}">{{ role.display_name }}</a>{% else %}<span class="badge">{{ role.display_name }}</span>{% endif %}{% endfor %}</div>
           </dd>
         </div>
         {% endif %}
@@ -112,7 +112,7 @@
           <dt>Iskolai csoportok</dt>
           <dd>
             {% if school_groups %}
-              <div class="badges">{% for group in school_groups %}<span class="badge" title="{{ group.full_path }}">{{ group.name }}</span>{% endfor %}</div>
+              <div class="badges">{% for group in school_groups %}{% if can_access_school_features %}<a class="badge" href="{% url 'group-detail' group.directory_key %}">{{ group.name }}</a>{% else %}<span class="badge" title="{{ group.full_path }}">{{ group.name }}</span>{% endif %}{% endfor %}</div>
             {% else %}<span class="muted">Nem tartozol iskolai csoporthoz</span>{% endif %}
             <div class="muted">Osztály, szakkör stb.; az alkalmazások ezt látják.</div>
           </dd>
