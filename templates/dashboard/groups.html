@@ -10,6 +10,7 @@
   </div>
 
   <form class="search-bar" method="get" role="search">
+    {% include "partials/icon.html" with name="search" %}
     <input type="search" name="q" value="{{ query }}" aria-label="Csoport keresése" placeholder="Csoport vagy szerepkör neve">
     <button type="submit" class="btn">Keresés</button>
   </form>

@@ -36,12 +36,14 @@
     </ul>
     <details class="fold">
       <summary>Új osztály</summary>
+<div class="fold-body">
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="action" value="create-class">
         <div class="field-row">{% include "partials/form_fields.html" with form=class_form %}</div>
         <div class="form-actions"><button type="submit" class="btn sm">Létrehozás</button></div>
       </form>
+</div>
     </details>
   </section>
 
@@ -75,22 +77,26 @@
     </ul>
     <details class="fold">
       <summary>Fiók megjelölése postafiókként</summary>
+<div class="fold-body">
       <form method="post">
         {% csrf_token %}
         <input type="hidden" name="action" value="mark-mailbox">
         {% include "partials/form_fields.html" with form=mailbox_mark_form %}
         <div class="form-actions"><button type="submit" class="btn sm">Megjelölés</button></div>
       </form>
+</div>
     </details>
     {% if mailboxes %}
       <details class="fold">
         <summary>Postafiók csoporthoz kapcsolása</summary>
+<div class="fold-body">
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="action" value="link-mailbox">
           {% include "partials/form_fields.html" with form=mailbox_link_form %}
           <div class="form-actions"><button type="submit" class="btn sm">Összekapcsolás</button></div>
         </form>
+</div>
       </details>
     {% endif %}
   </section>
