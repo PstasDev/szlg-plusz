@@ -1,0 +1,57 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Csoportok{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Csoportok</h1>
+      <p class="muted">Közösségek, osztályok és szerepkörök az iskolában.</p>
+    </div>
+    <a class="btn" href="{% url 'group-new' %}">Új csoport</a>
+  </div>
+
+  <form class="search-bar" method="get" role="search">
+    <input type="search" name="q" value="{{ query }}" aria-label="Csoport keresése" placeholder="Csoport vagy szerepkör neve">
+    <button type="submit" class="btn">Keresés</button>
+  </form>
+
+  {% if query %}
+    <section class="panel">
+      <h2>Találatok</h2>
+      {% if results %}
+        <ul class="items">
+          {% for group in results %}
+            <li>
+              <span class="person-text"><a href="{% url 'group-detail' group.key %}">{{ group.name }}</a><small>{{ group.type_label }}</small></span>
+              {% if not group.is_public %}<span class="badge">Nem listázott</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="empty">Nincs találat erre: „{{ query }}”.</p>
+      {% endif %}
+      <div class="form-actions"><a class="btn outline sm" href="{% url 'groups' %}">Összes csoport</a></div>
+    </section>
+  {% else %}
+    <section class="panel">
+      <h2>Saját csoportjaim</h2>
+      {% if own_groups %}
+        <ul class="items">
+          {% for group, managed in own_groups %}
+            <li>
+              <span class="person-text"><a href="{% url 'group-detail' group.directory_key %}">{{ group.name }}</a>{% if group.description %}<small>{{ group.description|truncatechars:120 }}</small>{% endif %}</span>
+              {% if managed %}<a class="btn outline sm" href="{% url 'group-manage' group.directory_key %}" aria-label="{{ group.name }} kezelése">Kezelés</a>{% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="empty">Még nem tartozol egyetlen közösséghez sem.</p>
+      {% endif %}
+    </section>
+    {% for title, found in group_sections %}
+      <section class="panel">
+        <h2>{{ title }}</h2>
+        <div class="badges group-links">{% for group in found %}<a class="badge" href="{% url 'group-detail' group.key %}">{% if group.school_class %}{{ group.school_class.name }}{% else %}{{ group.name }}{% endif %}</a>{% endfor %}</div>
+      </section>
+    {% endfor %}
+  {% endif %}
+{% endblock %}

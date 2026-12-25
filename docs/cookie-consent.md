@@ -25,6 +25,8 @@ Serve these versioned files from the app itself or from a controlled static host
 <script defer src="/static/js/szlg-consent.js"></script>
 ```
 
+The dialog follows the page theme: `szlg-consent.css` reads the SZLG+ colour tokens from `static/css/theme.css` (`--surface`, `--text`, `--muted`, `--border`, `--primary`, `--accent` and so on). An app that defines the same tokens gets its own light and dark colours; without them the dialog uses the light SZLG+ palette.
+
 The wrapper starts only when the page declares an optional category or analytics service. Necessary-only sites don't show a consent prompt. Set `window.SZLGConsentConfig.privacyUrl` to the privacy notice that actually applies to that site; sharing the banner does not make the sites share a controller or privacy policy. To show a settings control after configuring an optional category, add this button/link to a persistent footer or settings area:
 
 ```html

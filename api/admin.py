@@ -31,10 +31,12 @@ from .models import (
     BotRegistrationAttempt,
     CustomUser,
     GlobalConfig,
+    InstitutionalRole,
     ManualReviewRequest,
     ManualGroup,
     Passkey,
     PermissionGroup,
+    RoleAssignment,
     StudentProfile,
     TeacherProfile,
     Tagozat,
@@ -579,6 +581,63 @@ class ManualGroupAdmin(DraggableMPTTAdmin):
                 "cancel_url": reverse("admin:api_manualgroup_changelist"),
             },
         )
+
+
+class RoleAssignmentFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        assignments = [
+            form.instance
+            for form in self.forms
+            if form.instance.user_id and not form.cleaned_data.get("DELETE")
+        ]
+        for index, assignment in enumerate(assignments):
+            for other in assignments[index + 1 :]:
+                if assignment.user_id == other.user_id and assignment.overlaps(other):
+                    raise ValidationError(
+                        f"{assignment.user}: ugyanahhoz a szerepkörhöz átfedő időszakok tartoznak."
+                    )
+
+
+class RoleAssignmentInline(admin.TabularInline):
+    model = RoleAssignment
+    formset = RoleAssignmentFormSet
+    extra = 0
+    autocomplete_fields = ("user",)
+    readonly_fields = ("assigned_by",)
+
+
+@admin.register(InstitutionalRole)
+class InstitutionalRoleAdmin(admin.ModelAdmin):
+    list_display = ("name", "group", "current_holder_names", "is_public", "is_required")
+    list_filter = (
+        "is_public",
+        "is_required",
+        ("group", admin.EmptyFieldListFilter),
+    )
+    list_select_related = ("group",)
+    search_fields = ("name", "slug", "description", "group__name")
+    autocomplete_fields = ("group",)
+    prepopulated_fields = {"slug": ("name",)}
+    inlines = (RoleAssignmentInline,)
+
+    @admin.display(description="Jelenlegi betöltők")
+    def current_holder_names(self, role):
+        return (
+            ", ".join(
+                user.get_full_name() or user.email for user in role.current_holders()
+            )
+            or "—"
+        )
+
+    def save_formset(self, request, form, formset, change):
+        if formset.model is RoleAssignment:
+            for inline_form in formset.forms:
+                if inline_form.instance.pk is None:
+                    inline_form.instance.assigned_by = request.user
+        super().save_formset(request, form, formset, change)
 
 
 @admin.register(Passkey)

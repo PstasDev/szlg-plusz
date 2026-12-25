@@ -1,0 +1,13 @@
+<ul class="items">
+  {% for person in people %}
+    <li>
+      {% include "partials/person.html" %}
+      <form method="post"{% if confirm %} data-confirm="{{ confirm }}"{% endif %}>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="{{ action }}">
+        <input type="hidden" name="person" value="{{ person.pk }}">
+        <button type="submit" class="btn text sm" aria-label="{{ person.name }} eltávolítása">Eltávolítás</button>
+      </form>
+    </li>
+  {% endfor %}
+</ul>

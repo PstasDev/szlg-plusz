@@ -15,6 +15,7 @@ class SZLGPlusOAuth2Validator(OAuth2Validator):
         "smart_groups": "groups",
         "manual_groups": "groups",
         "school_groups": "groups",
+        "school_roles": "groups",
         "application_required_groups": "groups",
         "application_group_access": "groups",
     }
@@ -73,11 +74,19 @@ class SZLGPlusOAuth2Validator(OAuth2Validator):
                     "manual_groups": sorted(
                         {
                             ancestor.full_path
-                            for group in user.manual_groups.all()
+                            for group in user.school_groups()
                             for ancestor in group.get_ancestors(include_self=True)
                         }
                     ) if school_access else [],
                     "school_groups": school_groups,
+                    "school_roles": [
+                        {
+                            "key": role.directory_key,
+                            "name": role.name,
+                            "group": role.group.directory_key if role.group_id else None,
+                        }
+                        for role in user.current_roles()
+                    ] if school_access else [],
                     "application_required_groups": required_groups,
                     "application_group_access": (
                         (

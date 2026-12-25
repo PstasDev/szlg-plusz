@@ -2,11 +2,12 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic.base import RedirectView
 
-from api import dashboard_views, password_reset_views
+from api import dashboard_views, directory_views, password_reset_views
 from api import application_review_views
 from api import email_signature_views
 from api import portal_views
 from api import registration_views
+from api import role_api
 from api import school_account_views
 from api import student_profile_views
 from api import user_import_views
@@ -38,6 +39,39 @@ urlpatterns = [
         name="supported-applications",
     ),
     path("dashboard/", dashboard_views.dashboard, name="dashboard"),
+    path("dashboard/directory/", directory_views.directory, name="directory"),
+    path(
+        "dashboard/directory/suggestions/",
+        directory_views.people_suggestions,
+        name="people-suggestions",
+    ),
+    path(
+        "dashboard/directory/people/<int:pk>/",
+        directory_views.directory_person,
+        name="directory-person",
+    ),
+    path(
+        "dashboard/directory/manage/",
+        directory_views.directory_manage,
+        name="directory-manage",
+    ),
+    path(
+        "dashboard/directory/manage/classes/<int:pk>/",
+        directory_views.class_manage,
+        name="class-manage",
+    ),
+    path("dashboard/groups/", directory_views.groups, name="groups"),
+    path("dashboard/groups/new/", directory_views.group_new, name="group-new"),
+    path(
+        "dashboard/groups/<str:group_key>/",
+        directory_views.group_detail,
+        name="group-detail",
+    ),
+    path(
+        "dashboard/groups/<str:group_key>/manage/",
+        directory_views.group_manage,
+        name="group-manage",
+    ),
     path(
         "dashboard/email-signature/",
         email_signature_views.dashboard_email_signature,
@@ -229,6 +263,12 @@ urlpatterns = [
         "account/passkeys/<int:passkey_id>/delete/",
         passkey_delete,
         name="passkey-delete",
+    ),
+    path("api/v1/roles/", role_api.PublicRoleListView.as_view(), name="api-role-list"),
+    path(
+        "api/v1/roles/<str:key>/",
+        role_api.PublicRoleDetailView.as_view(),
+        name="api-role-detail",
     ),
     path("o/", include("szlg_plusz.oidc_urls", namespace="oauth2_provider")),
     path("", include("statichandler.urls")),

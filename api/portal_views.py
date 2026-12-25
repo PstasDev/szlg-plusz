@@ -38,8 +38,8 @@ DOCS = {
                 "title": "Címtár és csoportok",
                 "paragraphs": [
                     "A Dashboard Címtár oldalán név vagy e-mail-cím alapján kereshetsz az iskola tagjai között. Normál felhasználóként a keresés a Globális beállításokban megadott iskolai e-mail-domainre korlátozódik; staff és admin fiókkal a teljes felhasználói állomány kereshető. A találat a teljes nevet, az osztályt, a tagozatot és az e-mail-címet mutatja.",
-                    "A csoportos postafiókok külön, a személytalálatok után jelennek meg. Az adatlapjuk jelzi, hogy ilyen fiókról van szó, és megmutatja a hozzájuk kapcsolt címtárcsoportokat. A csoportok oldalán megtekintheted a csoport nevét, leírását, kezelőit, tagjait és a kapcsolt postafiókokat.",
-                    "Bármelyik bejelentkezett felhasználó létrehozhat kézi csoportot. Az új csoport alapból nem közérdekű, ezért nem jelenik meg a böngészhető listában; kereséssel ettől még megtalálható. Csoporthoz önállóan csatlakozni nem lehet: a létrehozó és a többi csoportkezelő állítja be a tagságot.",
+                    "A csoportos postafiókok külön, a személytalálatok után jelennek meg. Az adatlapjuk jelzi, hogy ilyen fiókról van szó, és megmutatja a hozzájuk kapcsolt címtárcsoportokat. A Csoportok oldalon az adatlap tetején a vezetők és szerepkörök, alattuk a tagok, a kezelők és a kapcsolt postafiókok láthatók.",
+                    "Bármelyik iskolai fiókkal létrehozhatsz kézi csoportot. Az új csoport alapból nem közérdekű, ezért nem jelenik meg a böngészhető listában; kereséssel ettől még megtalálható. Csoporthoz önállóan csatlakozni nem lehet: a létrehozó és a többi csoportkezelő a csoport Kezelés oldalán állítja be a tagokat és a szerepköröket (például Stúdióvezető). Egy szerepkörhöz kezdő és utolsó nap is megadható.",
                     "A csoport adatlapján az E-mail-vázlat gomb Gmail-levélírást nyit, a csoporttagok címeivel a Címzett mezőben. A levél nem küldődik el automatikusan, de a címzettek egymás e-mail-címét látják. Nagyon nagy csoportnál másold ki a címzettlistát: a Gmail deep link URL-je nem korlátlan hosszúságú.",
                 ],
             },
@@ -83,13 +83,13 @@ DOCS = {
             {
                 "title": "Fiókok, csoporttagságok és profilok",
                 "paragraphs": [
-                    "A Dashboard Címtár teendők felületén a staff/admin felhasználó kezelheti az iskolai szerepköröket, osztályokat és csoportos postafiókokat. A felhasználói adatlap adminisztrációs jogosultsági körei továbbra is különállnak az iskolai csoportoktól: Django Groups vagy user permission nem ad automatikusan iskolai csoporttagságot, és az iskolai szerepkörök sem adnak SZLG+ adminjogot.",
-                    "A kézi csoport kezelői az adatlapról módosíthatják a leírást, a közérdekű jelzőt, a tagokat és további kezelőket. A tagok nem csatlakozhatnak vagy léphetnek ki önállóan. A szülőcsoport kiválasztásával hierarchiát lehet létrehozni; az OIDC kompatibilitás érdekében a kézi csoport slugját csak indokolt esetben változtasd.",
+                    "A Dashboard Címtár kezelése felületén a staff/admin felhasználó kezelheti az iskolai szerepköröket, osztályokat és csoportos postafiókokat. A felhasználói adatlap adminisztrációs jogosultsági körei továbbra is különállnak az iskolai csoportoktól: Django Groups vagy user permission nem ad automatikusan iskolai csoporttagságot, és az iskolai szerepkörök sem adnak SZLG+ adminjogot.",
+                    "A kézi csoport kezelői a Kezelés oldalon módosíthatják a nevet, a leírást, a tagokat, a szerepköröket és a további kezelőket. Csoportot vagy szerepkört közérdekűvé csak staff vagy admin tehet, és a közérdekű szerepkör adatait is csak ők módosíthatják; a betöltőjét a csoportkezelő is megadhatja. A tagok nem csatlakozhatnak vagy léphetnek ki önállóan. A szülőcsoport kiválasztásával hierarchiát lehet létrehozni; az OIDC kompatibilitás érdekében a kézi csoport slugját csak indokolt esetben változtasd.",
                     "A SmartGroup számított szerepjelzés; a tagozat-, szekció- és osztálycsoportok tagsága profiladatokból származik. Az osztályhoz az iskola külön osztályfőnök- és osztályfőnök-helyettes-csoportot képez. Az intézményi szerepkörök (például intézményvezető) betöltőit a címtár beállításainál kell rögzíteni.",
                 ],
                 "bullets": [
-                    "A Közérdekű jelző csak a böngészhető csoportlistában való megjelenést szabályozza; nem hozzáférés-védelem.",
-                    "A csoportos postafiókot explicit módon jelöld meg a fiók adatlapján, majd a Címtár teendők felületén kapcsold egy vagy több címtárcsoporthoz.",
+                    "A csoport Közérdekű jelzője csak a böngészhető csoportlistában való megjelenést szabályozza; nem hozzáférés-védelem. A szerepkör Közérdekű jelzője viszont a betöltő nevét és iskolai e-mail-címét minden csatlakozó alkalmazás számára lekérhetővé teszi.",
+                    "A csoportos postafiókot explicit módon jelöld meg a fiók adatlapján, majd a Címtár kezelése felületén kapcsold egy vagy több címtárcsoporthoz.",
                     "Az SZLG+ jogosultsági körök (Django Groups) nem kerülnek az ID token csoportclaimjeibe.",
                     "Fiók letiltásakor állítsd az aktív állapotot kikapcsoltra a törlés helyett; a jelkulcsos belépés is letiltott lesz.",
                 ],
@@ -98,7 +98,7 @@ DOCS = {
                 "title": "Iskolai szerepkörök és adminisztrátori teendők",
                 "paragraphs": [
                     "Az osztályokat a diákprofilok kezdési éve és szekciója alapján automatikusan rögzíti a címtár; adminisztrátor üres vagy jövőbeli osztályt is felvehet. Minden osztályhoz külön diák-, osztályfőnök- és osztályfőnök-helyettes-csoport tartozik. A tanári hozzárendelésekből képzett csoporttagságot nem a Django jogosultsági körök határozzák meg.",
-                    "A Címtár teendők oldalon a hiányzó kötelező intézményi szerepkörök, osztályfőnökök, helyettesek és csoportos postafiók-kapcsolatok jelennek meg. Itt új intézményi szerepkört is létrehozhatsz és betöltőket rendelhetsz hozzá. A kezdeti kötelező szerepkörök: intézményvezető és intézményvezető-helyettes.",
+                    "A Címtár kezelése oldalon a hiányzó kötelező intézményi szerepkörök, osztályfőnökök, helyettesek és csoportos postafiók-kapcsolatok jelennek meg. Itt új intézményi szerepkört is létrehozhatsz és betöltőket rendelhetsz hozzá. A kezdeti kötelező szerepkörök: intézményvezető és intézményvezető-helyettes.",
                     "A Globális beállítások iskolai domainje határozza meg, hogy normál felhasználó milyen személyeket kereshet és adhat hozzá egy kézi csoporthoz. Staff és admin fiók bármely aktív felhasználói fiókot kiválaszthat.",
                     "Az Alkalmazásaim felületen az alkalmazás tulajdonosa kiválaszthatja a saját appjához szükséges iskolai csoportokat. Ha több csoport van kiválasztva, bármelyik kiválasztott tagság elegendő; az alkalmazásnak az ID token application_group_access claimjét kell ellenőriznie. Ez app-specifikus beállítás, nem SZLG+ adminisztrációs jogosultság.",
                 ],
@@ -177,7 +177,7 @@ DOCS = {
                     "openid: stabil, alkalmazásonkénti user-azonosító sub formában.",
                     "profile: név, keresztnév, vezetéknév, születési dátum és profilkép-URL (egyedi kép vagy automatikus DiceBear-helyettesítő).",
                     "email: e-mail-cím és email_verified; phone: telefonszám.",
-                    "groups: smart_groups, manual_groups, school_groups, application_required_groups és application_group_access.",
+                    "groups: smart_groups, manual_groups, school_groups, school_roles, application_required_groups és application_group_access.",
                     "A smart_groups közé tartozhat a student, teacher, staff, part_time_student és további fióktípus-jelző. A Django adminisztrációs jogosultsági csoportokat az SZLG+ nem küldi ki.",
                 ],
                 "claims": [
@@ -198,6 +198,7 @@ DOCS = {
                     {"scope": "groups", "claim": "smart_groups", "type": "object<string, boolean>", "details": "A következő kártyákon felsorolt hét számított jelző; az értékek false esetén is szerepelnek."},
                     {"scope": "groups", "claim": "manual_groups", "type": "array<string>", "details": "Rendezett, egyedi, hierarchikus kézi csoportútvonalak slugokból; csoporttagság nélkül üres tömb."},
                     {"scope": "groups", "claim": "school_groups", "type": "array<string>", "details": "Stabil címtárcsoport-azonosítók: kézi, automatikus, tagozat-, szekció-, osztály- és iskolai szerepkörcsoportok."},
+                    {"scope": "groups", "claim": "school_roles", "type": "array<object>", "details": "A felhasználó jelenleg betöltött szerepkörei: key, name és group (a csoport kulcsa, iskolai szerepkörnél null)."},
                     {"scope": "groups", "claim": "application_required_groups", "type": "array<string>", "details": "Az alkalmazás tulajdonosa által kiválasztott csoportazonosítók; legalább egy tagság szükséges, ha a lista nem üres."},
                     {"scope": "groups", "claim": "application_group_access", "type": "boolean", "details": "True, ha nincs csoportkövetelmény vagy a felhasználó legalább egy kiválasztott csoport tagja. Az alkalmazásnak ezt ellenőriznie kell."},
                 ],
@@ -221,7 +222,7 @@ DOCS = {
                     "Példa: smart_groups.student === true; a kulcsok jelenlétére és az értékek típusára is ellenőrizz.",
                     "A groups scope nélkül egyik csoportclaim sem kerül az ID tokenbe. Az application_group_access true, ha nincs az alkalmazáshoz beállított csoportkövetelmény, vagy a felhasználó legalább egy kiválasztott csoport tagja; false esetén az alkalmazás tagadja meg a hozzáférést.",
                     "A manual_groups nem SmartGroup: kézzel kezelt iskolai tagság, például [\"studiosok\", \"studiosok/betanulok\"]. A leszármazott kiválasztásakor az ősútvonalak is benne vannak. A school_groups ezzel szemben a címtár összes csoportjának stabil azonosítóját tartalmazza; Django permission groupot egyik sem jelent.",
-                    "A school_groups azonosítókat változtatás nélkül tárold: kézi csoportnál manual-<slug>, osztálycsoportnál az osztály kezdési éve és szekciója szerepel a kulcsban, intézményi szerepkörnél pedig a szerepkör slugja.",
+                    "A school_groups azonosítókat változtatás nélkül tárold: kézi csoportnál manual-<slug>, osztálycsoportnál az osztály kezdési éve és szekciója szerepel a kulcsban, iskolai szerepkörnél szerepkor-<slug>, csoporton belüli szerepkörnél pedig szerepkor-<csoport>:<slug> (például szerepkor-studio:studiovezeto). Aki egy csoportban szerepkört tölt be, arra az időre a csoport tagjának is számít.",
                 ],
                 "code": "{\n  \"smart_groups\": {\n    \"student\": true,\n    \"teacher\": false,\n    \"staff\": false,\n    \"part_time_student\": false,\n    \"computer_test_account\": false,\n    \"group_email\": false,\n    \"teacher_or_school_employee\": false\n  },\n  \"manual_groups\": [\"studiosok\", \"studiosok/betanulok\"],\n  \"school_groups\": [\"manual-studiosok\", \"osztaly-2023-f-diakok\", \"smart-student\"],\n  \"application_required_groups\": [\"osztaly-2023-f-diakok\"],\n  \"application_group_access\": true\n}",
             },
@@ -295,6 +296,23 @@ DOCS = {
                     "Futtasd a Django teszteket, majd próbálj bejelentkezni: ellenőrizd a consent oldalt, a callbacket és a saját session létrejöttét.",
                     "Ellenőrizd, hogy a sub tartós fiókkulcs, az opcionális adatok hiányozhatnak, a smart_groups értékei booleanok, a manual_groups elemei pedig teljes slug útvonalak.",
                     "Hibás state, redirect_uri, kliensjelszó vagy lejárt kód esetén ne hozz létre bejelentkezett sessiont. Élesben kezelj OAuth-hibát felhasználóbarát módon, de ne naplózz tokent, authorization code-ot vagy titkot.",
+                ],
+            },
+            {
+                "title": "Közérdekű szerepkörök lekérése",
+                "paragraphs": [
+                    "Az alkalmazásod felhasználói engedély és belépett felhasználó nélkül is lekérheti, ki tölt be egy közérdekű szerepkört, például ki az intézményvezető. Azt, hogy mi közérdekű, az SZLG+ munkatársai jelölik. A válasz a betöltő nevét és iskolai e-mail-címét tartalmazza, a csoport többi tagját soha.",
+                    "Az összes szerepkör: GET /api/v1/roles/ (egy csoporté: ?group=<csoport slugja>). Egy szerepkör: GET /api/v1/roles/<kulcs>/. Bizalmas kliens HTTP Basic hitelesítéssel, a kliensazonosítójával és titkával kérdez, kizárólag szerveroldalról. Nyilvános kliens egy belépett felhasználó hozzáférési tokenjét küldi Bearer tokenként, bármilyen scope-pal.",
+                ],
+                "code_blocks": [
+                    {"title": "Lekérés szerveroldalról", "code": "curl --user \"$CLIENT_ID:$CLIENT_SECRET\" \\\n  https://sso.szlg.info/api/v1/roles/szerepkor-intezmenyvezeto/"},
+                    {"title": "Válasz", "code": "{\n  \"key\": \"szerepkor-intezmenyvezeto\",\n  \"name\": \"Intézményvezető\",\n  \"description\": \"\",\n  \"group\": null,\n  \"holders\": [\n    {\"name\": \"Minta Anna\", \"email\": \"minta.anna@szlgbp.hu\"}\n  ]\n}"},
+                ],
+                "bullets": [
+                    "A holders üres, ha a szerepkör betöltetlen, és több személyt is tartalmazhat. Az email null, ha a betöltőnek nincs iskolai címe.",
+                    "Tárold a választ öt percig. Hitelesítő adatonként percenként 120 kérés engedélyezett, utána 429 a válasz.",
+                    "Hibás vagy hiányzó hitelesítésre 401, ismeretlen vagy nem közérdekű szerepkörre 404 a válasz.",
+                    "Böngészős alkalmazás eredetét (origin) az SZLG+ üzemeltetőjének engedélyeznie kell.",
                 ],
             },
             {

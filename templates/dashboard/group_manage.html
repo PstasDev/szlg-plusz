@@ -1,0 +1,67 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ group.name }} kezelése{% endblock %}
+{% block content %}
+  <p class="crumbs"><a href="{% url 'groups' %}">Csoportok</a> / <a href="{% url 'group-detail' group.directory_key %}">{{ group.name }}</a></p>
+  <div class="page-head">
+    <div>
+      <h1>{{ group.name }} kezelése</h1>
+      <p class="muted">Tagok, szerepkörök és a csoport adatai.</p>
+    </div>
+  </div>
+
+  <section class="panel" id="tagok">
+    <h2>Tagok ({{ page.paginator.count }})</h2>
+    <p class="muted">Aki szerepkört tölt be, külön felvétel nélkül is tagnak számít.</p>
+    <form method="post" class="add-person">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add-member">
+      {% include "partials/form_fields.html" with form=person_form %}
+      <button type="submit" class="btn">Hozzáadás</button>
+    </form>
+    <details class="fold">
+      <summary>Több tag egyszerre</summary>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add-members">
+        {% include "partials/form_fields.html" with form=people_form %}
+        <div class="form-actions"><button type="submit" class="btn sm">Mind hozzáadása</button></div>
+      </form>
+    </details>
+    {% if members %}
+      {% include "partials/removable_people.html" with people=members action="remove-member" confirm="" %}
+      {% include "partials/pagination.html" %}
+    {% else %}
+      <p class="empty">Még nincs felvett tag.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" id="szerepkorok">
+    <h2>Szerepkörök</h2>
+    <p class="muted">Például Stúdióvezető. A lezárt időszakok megmaradnak.</p>
+    {% include "partials/role_editor.html" %}
+  </section>
+
+  <section class="panel" id="kezelok">
+    <h2>Csoportkezelők</h2>
+    <p class="muted">Ők szerkeszthetik a csoportot; ettől még nem lesznek tagok.{% if creator %} A létrehozó ({{ creator.get_full_name|default:"névtelen fiók" }}) mindig kezelő marad.{% endif %}</p>
+    <form method="post" class="add-person">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add-manager">
+      {% include "partials/form_fields.html" with form=manager_form %}
+      <button type="submit" class="btn">Hozzáadás</button>
+    </form>
+    {% include "partials/removable_people.html" with people=managers action="remove-manager" confirm="Biztosan elveszed a kezelői jogot?" %}
+  </section>
+
+  <section class="panel" id="adatok">
+    <h2>A csoport adatai</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="details">
+      {% include "partials/form_fields.html" with form=details_form %}
+      <p class="muted">Azonosító az alkalmazásokban: <code>{{ group.directory_key }}</code>. Átnevezéskor sem változik.</p>
+      <div class="form-actions"><button type="submit" class="btn">Mentés</button></div>
+    </form>
+  </section>
+{% endblock %}
+{% block scripts %}{% include "partials/people_search_script.html" %}{% endblock %}

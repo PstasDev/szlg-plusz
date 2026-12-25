@@ -1,0 +1,16 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ school_class.name }}{% endblock %}
+{% block content %}
+  <p class="crumbs"><a href="{% url 'directory-manage' %}#osztalyok">Címtár kezelése</a></p>
+  <div class="page-head"><h1>{{ school_class.name }}</h1></div>
+  <section class="panel">
+    <form method="post">
+      {% csrf_token %}
+      {% include "partials/form_fields.html" %}
+      <div class="form-actions">
+        <button type="submit" class="btn">Mentés</button>
+        <a class="btn outline" href="{% url 'directory-manage' %}#osztalyok">Mégse</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}

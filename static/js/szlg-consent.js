@@ -169,9 +169,7 @@
             title: hasAnalytics ? "Sütik és analitika" : "Sütik és beállítások",
             description:
               "A bejelentkezéshez és az oldal biztonságos működéséhez szükséges tárolók mindig aktívak. " +
-              optionalSummary.join(" ") +
-              " " +
-              policyLink,
+              optionalSummary.join(" "),
             acceptAllBtn: "Összes engedélyezése",
             acceptNecessaryBtn: "Csak a szükségesek",
             showPreferencesBtn: "Beállítások",

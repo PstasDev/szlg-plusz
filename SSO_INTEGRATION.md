@@ -112,7 +112,7 @@ released after the user approves the request:
 | `profile` | `name`, `given_name`, `family_name`, `birthdate` |
 | `email` | `email`, `email_verified` |
 | `phone` | `phone_number` |
-| `groups` | `smart_groups`, `manual_groups`, `school_groups`, `application_required_groups`, `application_group_access` |
+| `groups` | `smart_groups`, `manual_groups`, `school_groups`, `school_roles`, `application_required_groups`, `application_group_access` |
 
 The ID token's `sub` is a stable SZLG+ subject identifier. Use it as the
 account key in your application; do not use an e-mail address as a permanent
@@ -139,6 +139,7 @@ values and should not be treated as missing.
 | `smart_groups` | object with boolean values | `groups`; the seven calculated flags listed below. All keys are returned, including flags set to `false`. |
 | `manual_groups` | array of strings | `groups`; sorted, unique hierarchical paths made from manually managed group slugs. No memberships means `[]`. |
 | `school_groups` | array of strings | `groups`; stable directory group keys, including manual, smart, tagozat, szekció, class, and school-role groups. |
+| `school_roles` | array of objects | `groups`; roles the user holds today, each with `key`, `name`, and `group` (the group key, or `null` for a school-wide role). |
 | `application_required_groups` | array of strings | `groups`; group keys configured for this application by its owner. |
 | `application_group_access` | boolean | `groups`; true if no group requirement is configured or the user belongs to at least one configured group. The application must enforce this result. |
 
@@ -168,7 +169,10 @@ leave a group themselves. The directory also calculates membership from student
 profiles, class assignments, tagozat, szekció, and institutional roles.
 `school_groups` uses stable identifiers rather than display names: manual keys
 use `manual-<group-slug>`, class keys include the starting year and section (for
-example `osztaly-2023-f-diakok`), and role keys use the role slug. Store these
+example `osztaly-2023-f-diakok`), school role keys use `szerepkor-<role-slug>` and roles within a
+group use `szerepkor-<group-slug>:<role-slug>` (for example
+`szerepkor-studio:studiovezeto`). Holding a role in a group also counts as
+membership of that group while the role is in force. Store these
 keys exactly as returned; do not derive them from translated labels.
 Application owners can select group keys on their application's registration
 or edit page. If one or more keys are selected, at least one matching
@@ -362,6 +366,46 @@ contains a `sub`. Also test a rejected/mismatched `state`, wrong redirect URI,
 and denied consent; none should establish an application login. A local HTTP
 callback works only with a local SZLG+ development provider configured for it;
 use HTTPS for production and normal provider testing.
+
+## Read public school roles
+
+An application can look up who currently holds a role of public interest, such
+as the head of the institution, without a user grant and without anyone being
+signed in. SZLG+ staff decide which roles are public.
+
+| Request | Result |
+| --- | --- |
+| `GET https://sso.szlg.info/api/v1/roles/` | Every public role. Add `?group=<group-slug>` to get the roles of one group. |
+| `GET https://sso.szlg.info/api/v1/roles/<key>/` | One role, for example `szerepkor-intezmenyvezeto`. Unknown and non-public roles both return `404`. |
+
+Authenticate with the `Authorization` header:
+
+- **Confidential client:** HTTP Basic with the client ID and secret, from the
+  server side only.
+- **Public client:** `Bearer` with the access token of any signed-in user; no
+  particular scope is needed. Browser apps also need their origin in the
+  provider's `CORS_ALLOWED_ORIGINS`.
+
+```bash
+curl --user "$CLIENT_ID:$CLIENT_SECRET" \
+  https://sso.szlg.info/api/v1/roles/szerepkor-intezmenyvezeto/
+```
+
+```json
+{
+  "key": "szerepkor-intezmenyvezeto",
+  "name": "Intézményvezető",
+  "description": "",
+  "group": null,
+  "holders": [{"name": "Minta Anna", "email": "minta.anna@szlgbp.hu"}]
+}
+```
+
+`holders` is empty while the role is vacant and can contain several people.
+`email` is `null` when the holder has no school address. The members of the
+role's group are never returned. Cache the response for five minutes; the limit
+is 120 requests per minute for each credential, after which the API answers
+`429`. Missing or invalid credentials return `401`.
 
 ## Consent, revocation, and account selection
 

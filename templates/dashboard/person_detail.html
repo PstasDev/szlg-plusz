@@ -1,0 +1,27 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ row.name }}{% endblock %}
+{% block content %}
+  <p class="crumbs"><a href="{% url 'directory' %}">Címtár</a></p>
+  <section class="panel person-head">
+    {% include "partials/user_avatar.html" with avatar_user=person %}
+    <div>
+      <h1>{{ row.name }}</h1>
+      <p class="muted">{% if person.is_group_mailbox %}Csoportos postafiók{% else %}{{ row.detail|default:person.account_type }}{% endif %}</p>
+    </div>
+    <a class="btn outline" href="mailto:{{ person.email }}">E-mail írása</a>
+  </section>
+  <section class="panel">
+    <dl class="data">
+      <div><dt>E-mail-cím</dt><dd>{{ person.email }}</dd></div>
+      {% if person.student_profile.tagozat %}<div><dt>Tagozat</dt><dd>{{ person.student_profile.tagozat.name }}</dd></div>{% endif %}
+      {% if roles %}
+        <div><dt>Szerepkörök</dt><dd><div class="badges">{% for role in roles %}<a class="badge" href="{% url 'group-detail' role.directory_key %}">{{ role.display_name }}</a>{% endfor %}</div></dd></div>
+      {% endif %}
+      {% if person.is_group_mailbox %}
+        <div><dt>Ehhez tartozik</dt><dd><div class="badges">{% for group in mailbox_groups %}<a class="badge" href="{% url 'group-detail' group.key %}">{{ group.name }}</a>{% empty %}<span class="muted">Nincs csoporthoz kapcsolva</span>{% endfor %}</div></dd></div>
+      {% else %}
+        <div><dt>Csoportok</dt><dd><div class="badges">{% for group in groups %}<a class="badge" href="{% url 'group-detail' group.key %}">{{ group.name }}</a>{% empty %}<span class="muted">Nincs megjeleníthető csoportja</span>{% endfor %}</div></dd></div>
+      {% endif %}
+    </dl>
+  </section>
+{% endblock %}

@@ -103,10 +103,14 @@ class EmailSignatureTests(TestCase):
             name="Belső csoport", slug="belso-csoport", is_public=False
         )
         role = InstitutionalRole.objects.create(
-            name="Média stábvezető", slug="media-stabvezeto"
+            name="Média stábvezető", slug="media-stabvezeto", is_public=True
+        )
+        internal_role = InstitutionalRole.objects.create(
+            name="Belső felelős", slug="belso-felelos"
         )
         self.user.manual_groups.add(public_group, private_group)
-        role.members.add(self.user)
+        role.assignments.create(user=self.user)
+        internal_role.assignments.create(user=self.user)
 
         response = self.client.get(
             reverse("user-verification", kwargs={"public_id": self.user.public_id})
@@ -117,6 +121,7 @@ class EmailSignatureTests(TestCase):
         self.assertContains(response, "Nyilvános stúdió")
         self.assertContains(response, "Média stábvezető · iskolai szerepkör")
         self.assertNotContains(response, "Belső csoport")
+        self.assertNotContains(response, "Belső felelős")
         self.assertNotContains(response, self.user.email)
         self.assertContains(response, "központi SZLG+ rendszere hitelesítette")
 

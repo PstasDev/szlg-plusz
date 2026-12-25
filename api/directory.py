@@ -1,9 +1,12 @@
 """Shared directory queries and stable identifiers for school groups."""
 
+import unicodedata
 from dataclasses import dataclass
+from functools import cache
 from urllib.parse import urlencode
 
 from django.db.models import Q
+from django.utils.functional import SimpleLazyObject
 from django.utils.text import slugify
 
 from .models import (
@@ -11,10 +14,12 @@ from .models import (
     GroupMailboxAssociation,
     InstitutionalRole,
     ManualGroup,
+    RoleAssignment,
     SchoolClass,
     StudentProfile,
     Tagozat,
     get_school_domain,
+    remember_school_domain,
 )
 
 
@@ -44,12 +49,22 @@ class DirectoryGroup:
     is_public: bool = True
     manual_group: ManualGroup | None = None
     parent_name: str = ""
+    role: InstitutionalRole | None = None
+    school_class: SchoolClass | None = None
 
     @property
     def member_count(self):
         if isinstance(self.members, (list, tuple)):
             return len(self.members)
         return self.members.count()
+
+
+def fold(text) -> str:
+    """Lower-case text without accents; SQLite can only ignore the case of ASCII letters."""
+    decomposed = unicodedata.normalize("NFKD", text or "")
+    return "".join(
+        character for character in decomposed if not unicodedata.combining(character)
+    ).casefold()
 
 
 def school_domain_suffix() -> str:
@@ -73,14 +88,16 @@ def people_queryset(viewer, query=""):
             return users.none()
         users = users.filter(email__iendswith=suffix)
 
-    query = (query or "").strip()
-    if query:
-        for term in query.split():
-            users = users.filter(
-                Q(first_name__icontains=term)
-                | Q(last_name__icontains=term)
-                | Q(email__icontains=term)
-            )
+    terms = fold(query).split()
+    if terms:
+        matches = []
+        for pk, *values in users.order_by().values_list(
+            "pk", "last_name", "first_name", "email"
+        ):
+            haystack = fold(" ".join(values))
+            if all(term in haystack for term in terms):
+                matches.append(pk)
+        users = users.filter(pk__in=matches)
     return users.order_by("is_group_mailbox", "last_name", "first_name", "email")
 
 
@@ -116,11 +133,19 @@ def _ordered_users(queryset):
     return queryset.filter(is_active=True).order_by("last_name", "first_name", "email")
 
 
-def _smart_group_members(key):
-    users = CustomUser.objects.filter(is_active=True).select_related(
-        "student_profile", "teacher_profile"
+def _members_by_smart_group():
+    users = (
+        CustomUser.objects.filter(is_active=True)
+        .select_related("student_profile", "teacher_profile")
+        .order_by("last_name", "first_name", "email")
     )
-    return [user for user in users if user.smart_groups.get(key, False)]
+    members = {key: [] for key, _, _ in SMART_DIRECTORY_GROUPS}
+    with remember_school_domain():
+        for user in users:
+            for key, enabled in user.smart_groups.items():
+                if enabled and key in members:
+                    members[key].append(user)
+    return members
 
 
 def _manual_directory_group(group):
@@ -133,12 +158,37 @@ def _manual_directory_group(group):
         name=group.name,
         type_label="Kézi csoport",
         description=group.description,
-        members=_ordered_users(CustomUser.objects.filter(manual_groups=group)),
+        members=_ordered_users(
+            CustomUser.objects.filter(
+                Q(manual_groups=group)
+                | Q(
+                    pk__in=RoleAssignment.objects.current()
+                    .filter(role__group=group)
+                    .values("user_id")
+                )
+            ).distinct()
+        ),
         managers=managers,
         mailboxes=_mailboxes_for(key),
         is_public=group.is_public,
         manual_group=group,
         parent_name=group.parent.full_path if group.parent_id else "",
+    )
+
+
+def _role_directory_group(role):
+    key = role.directory_key
+    return DirectoryGroup(
+        key=key,
+        name=role.display_name,
+        type_label="Csoportszerepkör" if role.group_id else "Iskolai szerepkör",
+        description=role.description,
+        members=_ordered_users(role.current_holders()),
+        managers=(),
+        mailboxes=_mailboxes_for(key),
+        is_public=role.group.is_public if role.group_id else True,
+        parent_name=role.group.full_path if role.group_id else "",
+        role=role,
     )
 
 
@@ -148,6 +198,8 @@ def directory_groups(query="", *, browsable_only=False):
     query = (query or "").strip()
     result = []
     school_suffix = school_domain_suffix()
+    # Sorting every account is slow, so it only happens when a member list is read.
+    smart_members = cache(_members_by_smart_group)
 
     for key, name, description in SMART_DIRECTORY_GROUPS:
         result.append(
@@ -156,7 +208,7 @@ def directory_groups(query="", *, browsable_only=False):
                 name=name,
                 type_label="Automatikus szerepcsoport",
                 description=description,
-                members=_smart_group_members(key),
+                members=SimpleLazyObject(lambda key=key: smart_members()[key]),
                 managers=(),
                 mailboxes=_mailboxes_for(f"smart-{key}"),
             )
@@ -237,6 +289,7 @@ def directory_groups(query="", *, browsable_only=False):
                     ),
                     managers=teachers,
                     mailboxes=_mailboxes_for(students_key),
+                    school_class=school_class,
                 ),
                 DirectoryGroup(
                     key=f"{class_key}-osztalyfonok",
@@ -271,19 +324,11 @@ def directory_groups(query="", *, browsable_only=False):
             ]
         )
 
-    for role in InstitutionalRole.objects.prefetch_related("members"):
-        key = f"szerepkor-{role.slug}"
-        result.append(
-            DirectoryGroup(
-                key=key,
-                name=role.name,
-                type_label="Iskolai szerepkör",
-                description=role.description,
-                members=_ordered_users(role.members.all()),
-                managers=(),
-                mailboxes=_mailboxes_for(key),
-            )
-        )
+    roles = InstitutionalRole.objects.select_related("group")
+    if browsable_only and not query:
+        roles = roles.filter(Q(group__isnull=True) | Q(group__is_public=True))
+    for role in roles:
+        result.append(_role_directory_group(role))
 
     manuals = ManualGroup.objects.select_related("parent", "created_by").prefetch_related(
         "managers"
@@ -295,19 +340,35 @@ def directory_groups(query="", *, browsable_only=False):
 
     result.sort(key=lambda group: (group.name.casefold(), group.type_label.casefold()))
     if query:
-        needle = query.casefold()
+        needle = fold(query)
         result = [
             group
             for group in result
-            if needle in group.name.casefold()
-            or needle in group.description.casefold()
-            or needle in group.key.casefold()
-            or needle in group.parent_name.casefold()
+            if needle in fold(group.name)
+            or needle in fold(group.description)
+            or needle in fold(group.key)
+            or needle in fold(group.parent_name)
         ]
     return result
 
 
 def get_directory_group(key):
+    if key.startswith("manual-"):
+        group = (
+            ManualGroup.objects.select_related("parent", "created_by")
+            .filter(slug=key.removeprefix("manual-"))
+            .first()
+        )
+        return _manual_directory_group(group) if group else None
+    if key.startswith("szerepkor-"):
+        group_slug, _, role_slug = key.removeprefix("szerepkor-").rpartition(":")
+        roles = InstitutionalRole.objects.select_related("group").filter(slug=role_slug)
+        role = (
+            roles.filter(group__slug=group_slug)
+            if group_slug
+            else roles.filter(group__isnull=True)
+        ).first()
+        return _role_directory_group(role) if role else None
     return next(
         (group for group in directory_groups() if group.key == key),
         None,
@@ -329,7 +390,7 @@ def user_school_group_keys(user):
         for key, enabled in user.smart_groups.items()
         if enabled and key != "staff"
     }
-    for group in user.manual_groups.all():
+    for group in user.school_groups():
         keys.update(
             f"manual-{ancestor.slug}"
             for ancestor in group.get_ancestors(include_self=True)
@@ -371,7 +432,7 @@ def user_school_group_keys(user):
                 f"{slugify(school_class.section)}-helyettes"
             )
 
-    keys.update(f"szerepkor-{slug}" for slug in user.institutional_roles.values_list("slug", flat=True))
+    keys.update(role.directory_key for role in user.current_roles())
     return sorted(keys)
 
 

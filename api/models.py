@@ -1,6 +1,8 @@
 import datetime
 import re
 import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 from urllib.parse import urlencode
 
 from django.contrib.auth.base_user import BaseUserManager
@@ -454,6 +456,19 @@ class CustomUser(AbstractUser):
             "teacher_or_school_employee": self.is_teacher_or_school_employee,
         }
 
+    def current_roles(self):
+        """School and group roles the user holds today."""
+        return InstitutionalRole.objects.filter(
+            pk__in=self.role_assignments.current().values("role_id")
+        ).select_related("group")
+
+    def school_groups(self):
+        """Direct memberships plus the groups in which the user holds a role today."""
+        return ManualGroup.objects.filter(
+            models.Q(pk__in=self.manual_groups.values("pk"))
+            | models.Q(pk__in=self.current_roles().values("group_id"))
+        )
+
     def get_full_name(self) -> str:
         return f"{self.last_name} {self.first_name}".strip()
 
@@ -744,30 +759,159 @@ class SchoolClass(models.Model):
 
 
 class InstitutionalRole(models.Model):
-    """A school-level role and its holders, independent of SZLG+ permissions."""
+    """A role in the school or in one school group, independent of SZLG+ permissions."""
 
-    slug = models.SlugField("azonosító", max_length=80, unique=True)
+    group = models.ForeignKey(
+        ManualGroup,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="roles",
+        verbose_name="iskolai csoport",
+        help_text="Üresen hagyva az egész iskolára vonatkozó szerepkör.",
+    )
+    slug = models.SlugField("azonosító", max_length=80)
     name = models.CharField("szerepkör neve", max_length=120)
     description = models.TextField("leírás", blank=True)
+    is_public = models.BooleanField(
+        "közérdekű",
+        default=False,
+        help_text=(
+            "A betöltő neve, szerepköre és iskolai e-mail-címe nyilvános: megjelenik a "
+            "digitális névjegyén, és bármelyik csatlakozó alkalmazás lekérheti. "
+            "A csoport többi tagjára nem vonatkozik."
+        ),
+    )
     is_required = models.BooleanField(
         "kötelezően kitöltendő",
         default=True,
         help_text="A hiányzó szerepkör megjelenik az adminisztrátori teendőlistában.",
     )
-    members = models.ManyToManyField(
-        "api.CustomUser",
-        blank=True,
-        related_name="institutional_roles",
-        verbose_name="betöltők",
-    )
 
     class Meta:
         ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("slug",),
+                condition=models.Q(group__isnull=True),
+                name="api_unique_school_role_slug",
+                violation_error_message="Már van iskolai szerepkör ezzel az azonosítóval.",
+            ),
+            models.UniqueConstraint(
+                fields=("group", "slug"),
+                name="api_unique_group_role_slug",
+                violation_error_message=(
+                    "Ebben a csoportban már van szerepkör ezzel az azonosítóval."
+                ),
+            ),
+        ]
         verbose_name = "iskolai szerepkör"
         verbose_name_plural = "iskolai szerepkörök"
 
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.name)
+        super().save(*args, **kwargs)
+
+    @property
+    def display_name(self) -> str:
+        return f"{self.group.name} – {self.name}" if self.group_id else self.name
+
+    @property
+    def directory_key(self) -> str:
+        # Slugs cannot contain a colon, so the two forms never collide.
+        if self.group_id:
+            return f"szerepkor-{self.group.slug}:{self.slug}"
+        return f"szerepkor-{self.slug}"
+
+    def current_holders(self):
+        return CustomUser.objects.filter(
+            pk__in=self.assignments.current().values("user_id")
+        )
+
     def __str__(self) -> str:
-        return self.name
+        return self.display_name
+
+
+class RoleAssignmentQuerySet(models.QuerySet):
+    def current(self, on=None):
+        """Assignments in force on a day (today by default); both end dates are inclusive."""
+        day = on or timezone.localdate()
+        return self.filter(
+            models.Q(starts_on__isnull=True) | models.Q(starts_on__lte=day),
+            models.Q(ends_on__isnull=True) | models.Q(ends_on__gte=day),
+        )
+
+
+class RoleAssignment(models.Model):
+    """Who holds a role and when. Ended assignments are kept as history."""
+
+    role = models.ForeignKey(
+        InstitutionalRole,
+        on_delete=models.CASCADE,
+        related_name="assignments",
+        verbose_name="szerepkör",
+    )
+    user = models.ForeignKey(
+        "api.CustomUser",
+        on_delete=models.CASCADE,
+        related_name="role_assignments",
+        verbose_name="betöltő",
+    )
+    starts_on = models.DateField(
+        "kezdete", null=True, blank=True, help_text="Üresen: nem ismert vagy azonnal."
+    )
+    ends_on = models.DateField(
+        "utolsó napja", null=True, blank=True, help_text="Üresen: visszavonásig."
+    )
+    assigned_by = models.ForeignKey(
+        "api.CustomUser",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="+",
+        verbose_name="kijelölte",
+    )
+    created_at = models.DateTimeField("rögzítve", auto_now_add=True)
+
+    objects = RoleAssignmentQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["role", models.F("starts_on").desc(nulls_last=True), "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(starts_on__isnull=True)
+                | models.Q(ends_on__isnull=True)
+                | models.Q(ends_on__gte=models.F("starts_on")),
+                name="api_role_assignment_dates",
+                violation_error_message="Az utolsó nap nem lehet korábbi a kezdetnél.",
+            ),
+            models.UniqueConstraint(
+                fields=("role", "user"),
+                condition=models.Q(ends_on__isnull=True),
+                name="api_unique_open_role_assignment",
+                violation_error_message="Ez a személy már betölti ezt a szerepkört.",
+            ),
+        ]
+        verbose_name = "szerepkör betöltése"
+        verbose_name_plural = "szerepkörök betöltése"
+
+    def clean(self):
+        if self.user_id and self.user.is_group_mailbox:
+            raise ValidationError(
+                {"user": "Csoportos postafiók nem tölthet be szerepkört."}
+            )
+
+    def overlaps(self, other) -> bool:
+        return (
+            self.starts_on is None or other.ends_on is None or self.starts_on <= other.ends_on
+        ) and (
+            other.starts_on is None or self.ends_on is None or other.starts_on <= self.ends_on
+        )
+
+    def __str__(self) -> str:
+        return f"{self.role} – {self.user}"
 
 
 class GroupMailboxAssociation(models.Model):
@@ -779,7 +923,7 @@ class GroupMailboxAssociation(models.Model):
         related_name="group_mailbox_associations",
         verbose_name="csoportos postafiók",
     )
-    group_key = models.CharField("címtárcsoport", max_length=180)
+    group_key = models.CharField("címtárcsoport", max_length=255)
 
     class Meta:
         ordering = ["group_key", "mailbox__email"]
@@ -1393,6 +1537,22 @@ class GlobalConfig(SingletonModel):
         return "Globális beállítások"
 
 
+_school_domain_memo = ContextVar("school_domain_memo", default=None)
+
+
+@contextmanager
+def remember_school_domain():
+    """Read the configured school domain once while many accounts are evaluated."""
+    token = _school_domain_memo.set(get_school_domain())
+    try:
+        yield
+    finally:
+        _school_domain_memo.reset(token)
+
+
 def get_school_domain() -> str:
+    remembered = _school_domain_memo.get()
+    if remembered is not None:
+        return remembered
     config = GlobalConfig.objects.only("school_domain").first()
     return config.school_domain if config and config.school_domain else "@szlgbp.hu"

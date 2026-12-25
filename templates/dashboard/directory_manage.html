@@ -1,0 +1,98 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Címtár kezelése{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Címtár kezelése</h1>
+      <p class="muted">Iskolai szerepkörök, osztályfőnökök és csoportos postafiókok.</p>
+    </div>
+  </div>
+
+  <div class="stats">
+    <a class="stat" href="#szerepkorok"><b>{{ missing_roles|length }}</b><span>betöltetlen kötelező szerepkör</span></a>
+    <a class="stat" href="#osztalyok"><b>{{ missing_class_count }}</b><span>osztály hiányos tanáradattal</span></a>
+    <a class="stat" href="#postafiokok"><b>{{ unlinked_mailbox_count }}</b><span>postafiók csoport nélkül</span></a>
+  </div>
+
+  <section class="panel" id="szerepkorok">
+    <h2>Iskolai szerepkörök</h2>
+    <p class="muted">A csoportok szerepköreit a csoport Kezelés oldalán találod.</p>
+    {% for role in missing_roles %}{% if role.group %}<p class="flash info">Betöltetlen: <a href="{% url 'group-manage' role.group.directory_key %}#szerepkorok">{{ role.display_name }}</a></p>{% endif %}{% endfor %}
+    {% include "partials/role_editor.html" %}
+  </section>
+
+  <section class="panel" id="osztalyok">
+    <h2>Osztályok</h2>
+    <p class="muted">Az osztályok a diákprofilokból jönnek létre.</p>
+    <ul class="items">
+      {% for item in classes %}
+        <li>
+          <span class="person-text"><strong>{{ item.school_class.name }}</strong>
+            <small>Osztályfőnök: {{ item.school_class.homeroom_teacher.get_full_name|default:"nincs" }} · Helyettes: {{ item.school_class.deputy_teacher.get_full_name|default:"nincs" }}</small></span>
+          <span class="inline-actions">{% if item.missing %}<span class="badge review-pending">Hiányos</span>{% endif %}
+          <a class="btn outline sm" href="{% url 'class-manage' item.school_class.pk %}" aria-label="{{ item.school_class.name }} szerkesztése">Szerkesztés</a></span>
+        </li>
+      {% empty %}<li class="muted">Még nincs osztály.</li>{% endfor %}
+    </ul>
+    <details class="fold">
+      <summary>Új osztály</summary>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create-class">
+        <div class="field-row">{% include "partials/form_fields.html" with form=class_form %}</div>
+        <div class="form-actions"><button type="submit" class="btn sm">Létrehozás</button></div>
+      </form>
+    </details>
+  </section>
+
+  <section class="panel" id="postafiokok">
+    <h2>Csoportos postafiókok</h2>
+    <p class="muted">Közös fiókok, például egy szakkör címe.</p>
+    <ul class="items">
+      {% for item in mailboxes %}
+        <li>
+          <span class="person-text"><strong>{{ item.mailbox.email }}</strong>
+            {% for entry in item.links %}
+              <form method="post" class="link-row">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="unlink-mailbox">
+                <input type="hidden" name="link" value="{{ entry.link.pk }}">
+                <small>{% if entry.name %}<a href="{% url 'group-detail' entry.link.group_key %}">{{ entry.name }}</a>{% else %}Megszűnt csoport ({{ entry.link.group_key }}){% endif %}</small>
+                <button type="submit" class="btn text sm">Leválasztás</button>
+              </form>
+            {% empty %}<small>Nincs csoporthoz kapcsolva</small>{% endfor %}
+          </span>
+          {% if not item.links %}
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="unmark-mailbox">
+              <input type="hidden" name="mailbox" value="{{ item.mailbox.pk }}">
+              <button type="submit" class="btn text sm">Személyes fiók legyen</button>
+            </form>
+          {% endif %}
+        </li>
+      {% empty %}<li class="muted">Még nincs csoportos postafiók.</li>{% endfor %}
+    </ul>
+    <details class="fold">
+      <summary>Fiók megjelölése postafiókként</summary>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="mark-mailbox">
+        {% include "partials/form_fields.html" with form=mailbox_mark_form %}
+        <div class="form-actions"><button type="submit" class="btn sm">Megjelölés</button></div>
+      </form>
+    </details>
+    {% if mailboxes %}
+      <details class="fold">
+        <summary>Postafiók csoporthoz kapcsolása</summary>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="link-mailbox">
+          {% include "partials/form_fields.html" with form=mailbox_link_form %}
+          <div class="form-actions"><button type="submit" class="btn sm">Összekapcsolás</button></div>
+        </form>
+      </details>
+    {% endif %}
+  </section>
+{% endblock %}
+{% block scripts %}{% include "partials/people_search_script.html" %}{% endblock %}

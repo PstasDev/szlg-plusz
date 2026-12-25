@@ -1,52 +1,63 @@
+/* Shared by several apps: uses the SZLG+ theme tokens where a page defines them,
+   and falls back to the light palette where it does not. */
 #cc-main {
   --cc-font-family: inherit;
-  --cc-bg: #ffffff;
-  --cc-primary-color: #102a2b;
-  --cc-secondary-color: #536466;
-  --cc-link-color: #174746;
-  --cc-btn-primary-bg: #174746;
-  --cc-btn-primary-border-color: #174746;
-  --cc-btn-primary-color: #ffffff;
-  --cc-btn-primary-hover-bg: #102a2b;
-  --cc-btn-primary-hover-border-color: #102a2b;
-  --cc-btn-primary-hover-color: #ffffff;
-  --cc-btn-secondary-bg: #c8f0df;
-  --cc-btn-secondary-border-color: #c8f0df;
-  --cc-btn-secondary-color: #174746;
-  --cc-btn-secondary-hover-bg: #b6e8d3;
-  --cc-btn-secondary-hover-border-color: #b6e8d3;
-  --cc-btn-secondary-hover-color: #102a2b;
-  --cc-toggle-on-bg: #174746;
-  --cc-toggle-readonly-bg: #174746;
-  --cc-cookie-category-block-bg: #f7f8f4;
-  --cc-cookie-category-block-border: #e3e8e2;
-  --cc-cookie-category-block-hover-bg: #f0f5ef;
-  --cc-cookie-category-block-hover-border: #c8f0df;
-  --cc-footer-bg: #f7f8f4;
-  --cc-footer-color: #536466;
-  --cc-modal-border-radius: 1.1rem;
-  --cc-btn-border-radius: .75rem;
+  --cc-bg: var(--surface, #ffffff);
+  --cc-primary-color: var(--text, #262b2c);
+  --cc-secondary-color: var(--muted, #5f6a6c);
+  --cc-link-color: var(--accent, #8f5a33);
+  --cc-btn-primary-bg: var(--primary, #a86e43);
+  --cc-btn-primary-border-color: var(--primary, #a86e43);
+  --cc-btn-primary-color: var(--on-primary, #ffffff);
+  --cc-btn-primary-hover-bg: var(--primary-hover, #8f5a33);
+  --cc-btn-primary-hover-border-color: var(--primary-hover, #8f5a33);
+  --cc-btn-primary-hover-color: var(--on-primary, #ffffff);
+  --cc-btn-secondary-bg: transparent;
+  --cc-btn-secondary-border-color: var(--border, #d9d3ce);
+  --cc-btn-secondary-color: var(--accent, #8f5a33);
+  --cc-btn-secondary-hover-bg: var(--tint, rgb(168 110 67 / .1));
+  --cc-btn-secondary-hover-border-color: var(--accent, #8f5a33);
+  --cc-btn-secondary-hover-color: var(--accent, #8f5a33);
+  --cc-separator-border-color: var(--divider, #ebe7e3);
+  --cc-toggle-on-bg: var(--primary, #a86e43);
+  --cc-toggle-off-bg: var(--muted, #5f6a6c);
+  --cc-toggle-on-knob-bg: #ffffff;
+  --cc-toggle-off-knob-bg: #ffffff;
+  --cc-toggle-readonly-bg: var(--border, #d9d3ce);
+  --cc-toggle-readonly-knob-bg: var(--surface, #ffffff);
+  --cc-toggle-readonly-knob-icon-color: var(--muted, #5f6a6c);
+  --cc-section-category-border: var(--divider, #ebe7e3);
+  --cc-cookie-category-block-bg: var(--bg, #faf8f6);
+  --cc-cookie-category-block-border: var(--border, #d9d3ce);
+  --cc-cookie-category-block-hover-bg: var(--bg, #faf8f6);
+  --cc-cookie-category-block-hover-border: var(--accent, #8f5a33);
+  --cc-cookie-category-expanded-block-bg: transparent;
+  --cc-cookie-category-expanded-block-hover-bg: var(--tint, rgb(168 110 67 / .1));
+  --cc-overlay-bg: rgb(0 0 0 / .6);
+  --cc-webkit-scrollbar-bg: var(--border, #d9d3ce);
+  --cc-webkit-scrollbar-hover-bg: var(--muted, #5f6a6c);
+  --cc-footer-bg: var(--surface, #ffffff);
+  --cc-footer-color: var(--muted, #5f6a6c);
+  --cc-footer-border-color: var(--divider, #ebe7e3);
+  --cc-modal-border-radius: 1rem;
+  --cc-btn-border-radius: 1.25rem;
+  --cc-pm-toggle-border-radius: 4em;
   --cc-z-index: 2147483000;
 }
 
 #cc-main .cm,
 #cc-main .pm {
-  border: 1px solid rgb(16 42 43 / .12);
-  box-shadow: 0 24px 70px rgb(16 42 43 / .22);
+  border: 1px solid var(--border, #d9d3ce);
+  box-shadow: 0 .7rem 2rem rgb(0 0 0 / .28);
 }
 
 #cc-main .cm__title,
-#cc-main .pm__title {
-  letter-spacing: -.02em;
-  font-weight: 750;
-}
+#cc-main .pm__title { font-weight: 600; }
 
-#cc-main .cm__btn:focus-visible,
-#cc-main .pm__btn:focus-visible,
 #cc-main button:focus-visible,
 #cc-main a:focus-visible {
-  outline: 3px solid #c98454;
-  outline-offset: 3px;
+  outline: 2px solid var(--accent, #8f5a33);
+  outline-offset: 2px;
 }
 
 .szlg-cookie-settings[hidden] { display: none !important; }
@@ -61,7 +72,7 @@
   text-underline-offset: .15em;
   cursor: pointer;
 }
-.szlg-cookie-settings:hover { color: #174746; }
+.szlg-cookie-settings:hover { color: var(--accent, #8f5a33); }
 
 .sidenav .szlg-cookie-settings {
   display: flex;
